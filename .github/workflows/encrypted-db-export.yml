@@ -13,6 +13,43 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 2.98.2
+      - name: Validate connection URI format without revealing credentials
+        env:
+          NOIR_DB_URL: ${{ secrets.NOIR_DB_URL }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          from urllib.parse import urlsplit
+          value = os.environ.get("NOIR_DB_URL", "")
+          problems = []
+          if not value.startswith(("postgresql://", "postgres://")):
+              problems.append("Use the PostgreSQL URI beginning with postgresql://.")
+          if any(ch.isspace() for ch in value):
+              problems.append("Remove whitespace and line breaks from the URI.")
+          if value.count("@") != 1:
+              problems.append("The URI must contain one unencoded @ separator; encode any @ in the password.")
+          if "[YOUR-PASSWORD]" in value or "[YOUR_PASSWORD]" in value:
+              problems.append("Replace the password placeholder with the URL-encoded database password.")
+          try:
+              parsed = urlsplit(value)
+              authority = parsed.netloc.rsplit("@", 1)[0]
+              if ":" not in authority:
+                  problems.append("The URI must contain both database username and password.")
+              if re.search(r"%(?![0-9A-Fa-f]{2})", authority):
+                  problems.append("Encode literal percent signs in the username or password as %25.")
+              if re.search(r"[^A-Za-z0-9._~!      - name: Create encrypted export
+'()*+,;=:%-]", authority):
+                  problems.append("Encode special characters in the password before inserting it in the URI.")
+              if not parsed.hostname or parsed.port is None or not parsed.path:
+                  problems.append("Copy the full host, port, and database name from Supabase.")
+          except ValueError:
+              problems.append("The connection URI has an invalid host, port, or bracket.")
+          if problems:
+              for problem in problems:
+                  print("::error::" + problem)
+              sys.exit(1)
+          print("Connection URI passed basic formatting checks; credentials remain hidden.")
+          PY
       - name: Create encrypted export
         env:
           NOIR_DB_URL: ${{ secrets.NOIR_DB_URL }}
