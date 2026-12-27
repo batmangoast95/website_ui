@@ -14,7 +14,7 @@ NOIR is a premium, editorial-style community and discovery platform. The initial
 2. Set `VITE_SUPABASE_URL` to your project URL.
 3. Set `VITE_SUPABASE_PUBLISHABLE_KEY` to your Supabase publishable key.
 4. Never put a service-role/secret key in a Vite environment variable or frontend code.
-5. In Supabase Dashboard → SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql`.
+5. In Supabase Dashboard → SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql` first, then `supabase/migrations/0002_security_hardening.sql`.
 
 The SQL migration is an initial development schema, not a production security audit. Review RLS policies, test access as anonymous/member/moderator/admin users, and assign the first admin manually only after confirming the correct auth user UUID.
 
