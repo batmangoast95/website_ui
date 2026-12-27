@@ -1,9 +1,6 @@
 name: Verify encrypted backup in an isolated database
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/restore-verification.yml
 permissions:
   contents: read
   actions: read
