@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 import {
-  ArrowDownRight, ArrowRight, Bookmark, Check, ChevronDown, Compass,
-  ExternalLink, Flame, Menu, Search, ShieldCheck, Sparkles, Users, X
+  ArrowDownRight, ArrowRight, Bookmark, Check, Menu, Search, ShieldCheck, Users, X
 } from "lucide-react";
 
 type Listing = {
@@ -45,7 +44,7 @@ function Header() {
   </header>;
 }
 
-function Eyebrow({ children }: { children: React.ReactNode }) {
+function Eyebrow({ children }: { children: ReactNode }) {
   return <div className="eyebrow"><span className="eyebrow-line"/>{children}</div>;
 }
 
@@ -86,7 +85,6 @@ function HomePage() {
           <div className="hero-visual-bottom"><span>BEYOND THE ORDINARY</span><span>01 / 04</span></div>
         </div>
       </section>
-
       <section className="search-section shell" id="discovery-search">
         <div className="search-label"><Eyebrow>THE DISCOVERY DESK</Eyebrow><span>What are you looking for?</span></div>
         <form className="discovery-search" onSubmit={e => { e.preventDefault(); window.location.href = `/explore?q=${encodeURIComponent(query)}`; }}>
@@ -94,21 +92,17 @@ function HomePage() {
         </form>
         <div className="popular-searches"><span>POPULAR:</span><Link to="/explore">Independent creators</Link><Link to="/communities">Communities</Link><Link to="/explore">New discoveries</Link></div>
       </section>
-
       <section className="content-section shell">
         <SectionTitle eyebrow="A GOOD PLACE TO BEGIN" title="The NOIR selection" action="View all discoveries"/>
         <div className="feature-grid">{featured.map((item, i) => <ListingCard key={item.title} item={item} index={i}/>)}</div>
       </section>
-
       <section className="manifesto-band">
         <div className="shell manifesto-inner"><Eyebrow>LESS SCROLLING. MORE DISCOVERING.</Eyebrow><p>Good things are out there.<br/><em>Let's find them.</em></p><Link to="/about" className="text-link">The NOIR point of view <ArrowRight size={16}/></Link></div>
       </section>
-
       <section className="content-section shell trending-section">
         <SectionTitle eyebrow="WHAT'S GETTING NOTICED" title="Trending discoveries" action="Explore everything"/>
         <div className="trending-grid">{trending.map((item, i) => <ListingCard key={item.title} item={item} index={i}/>)}</div>
       </section>
-
       <section className="community-cta shell"><div className="cta-symbol"><Users size={27}/></div><div><Eyebrow>YOUR PEOPLE ARE OUT THERE</Eyebrow><h2>Discovery is better<br/>when it's shared.</h2><p>Join the conversation, save what you love and build your own corner of NOIR.</p></div><Link to="/register" className="button button-outline">Become a member <ArrowRight size={17}/></Link></section>
     </main>
     <footer className="site-footer"><div className="shell footer-main"><div><Link to="/" className="wordmark footer-logo">NOIR<span>®</span></Link><p>An independent guide to the<br/>interesting corners of the internet.</p></div><div className="footer-links"><div><b>EXPLORE</b><Link to="/explore">Discover</Link><Link to="/communities">Communities</Link><Link to="/creators">Creators</Link></div><div><b>NOIR</b><Link to="/about">About</Link><Link to="/guidelines">Guidelines</Link><Link to="/contact">Contact</Link></div><div><b>INFORMATION</b><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/affiliate-disclosure">Affiliate disclosure</Link></div></div></div><div className="shell footer-bottom"><span>© 2026 NOIR. All rights reserved.</span><span>INDEPENDENT BY DESIGN.</span></div></footer>
