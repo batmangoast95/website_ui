@@ -1,6 +1,9 @@
 name: Verify encrypted backup in an isolated database
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/restore-verification.yml
 permissions:
   contents: read
   actions: read
@@ -52,13 +55,15 @@ jobs:
           alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated, service_role;
           SQL
           for name in privileges roles schema data; do docker cp "$name.sql" "$db_container:/tmp/restore-$name.sql"; done
-          if ! docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres --single-transaction --set ON_ERROR_STOP=1 \
+          if ! docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres --single-transaction --set ON_ERROR_STOP=1 --set VERBOSITY=sqlstate \
             --file /tmp/restore-privileges.sql --file /tmp/restore-roles.sql --file /tmp/restore-schema.sql \
             --command 'SET session_replication_role = replica' --file /tmp/restore-data.sql > restore.log 2>&1; then
             if grep -qi 'permission denied' restore.log; then echo "::error::Restore failed due to a database permission.";
             elif grep -qi 'duplicate key' restore.log; then echo "::error::Restore failed due to a duplicate database record.";
             elif grep -qi 'does not exist' restore.log; then echo "::error::Restore failed because a database object is missing.";
             else echo "::error::Restore failed; private database details were withheld."; fi
+            code=$(grep -Eio '(error):[[:space:]]*[0-9A-Z]{5}([^A-Za-z0-9]|$)' restore.log | head -1 | grep -Eo '[0-9A-Z]{5}' | head -1 || true)
+            [[ -z "$code" ]] || echo "Database error code: $code"
             exit 1
           fi
           result=$(docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres -Atc "
