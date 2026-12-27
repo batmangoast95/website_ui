@@ -18,7 +18,7 @@ NOIR is a premium, editorial-style adult discovery and community platform. It us
 ## Supabase setup
 The current NOIR Supabase project URL and publishable key are preconfigured in `src/lib/supabase.ts`; no local environment file is needed for this project. Optional `.env.local` values can override them for another environment.
 Never put a service-role/secret key in a Vite environment variable or frontend code.
-In Supabase Dashboard → SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql` first, then `supabase/migrations/0002_security_hardening.sql` , `supabase/migrations/0003_ai_readiness.sql` and `supabase/migrations/0004_full_text_search.sql`.
+In Supabase Dashboard → SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql` first, then, in order, `supabase/migrations/0002_security_hardening.sql`, `supabase/migrations/0003_ai_readiness.sql` and `supabase/migrations/0004_full_text_search.sql`.
 
 The migrations are a development baseline, not a production security audit. Test all RLS policies as anonymous, member, moderator and admin users before launch. Configure Supabase Auth email confirmation, allowed redirect URLs, password policy and abuse protections.
 
