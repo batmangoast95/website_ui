@@ -1,11 +1,6 @@
 name: Connected guest browser check
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/live-guest-check.yml'
-      - 'tests/live/**'
-      - 'playwright.live.config.ts'
 permissions:
   contents: read
 jobs:
