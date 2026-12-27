@@ -46,6 +46,15 @@ jobs:
           echo "NOIR_TEST_SERVICE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --config=playwright.isolated.config.ts
+      - name: Exercise encrypted export against isolated Supabase
+        env:
+          NOIR_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          NOIR_BACKUP_PASSPHRASE: disposable-local-test-passphrase-0123456789
+          NOIR_BACKUP_OUTPUT: /tmp/noir-isolated-test-export.gpg
+        run: |
+          bash scripts/encrypted-db-export.sh
+          gpg --batch --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 --decrypt "$NOIR_BACKUP_OUTPUT" 3<<<"$NOIR_BACKUP_PASSPHRASE" | tar -tf -
+          rm -f "$NOIR_BACKUP_OUTPUT"
       - name: Upload test diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4
