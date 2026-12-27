@@ -10,7 +10,8 @@ NOIR is a premium, editorial-style adult discovery and community platform. It us
 - Live public directory reading published listings from PostgreSQL
 - Listing detail pages with official/affiliate outbound links and click records
 - Authenticated listing reports for rights, consent, safety and broken-link concerns
-- Forum-first homepage and board directory with join/leave membership actions and member-only discussion posting/replies
+- Forum-first homepage, searchable and sortable board topic lists, member-only discussion pages and replies
+- Discussion and reply reports with admin hide-content action
 - Admin forum board drafts and publish/unpublish controls
 - Admin-only listing draft creation, review queue, publish and archive actions
 - Draft policy pages for privacy, terms, guidelines, affiliate disclosure and takedowns
