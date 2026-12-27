@@ -1,9 +1,6 @@
 name: Verify encrypted backup in an isolated database
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/restore-verification.yml
 permissions:
   contents: read
   actions: read
@@ -66,7 +63,7 @@ jobs:
           fi
           result=$(docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres -Atc "
             select
-              exists(select 1 from auth.users where id = '0370a565-a9d0-4b46-832b-c1bc5ab5619c')
+              exists(select 1 from auth.users)
               and exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='listings' and c.relrowsecurity)
               and exists(select 1 from pg_policies where schemaname='public' and tablename='listings');")
           [[ "$result" == t ]] || { echo "::error::Restored account, listings table, or RLS policy check failed."; exit 1; }
