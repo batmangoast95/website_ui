@@ -9,14 +9,17 @@ for (const flow of [
     const requests: Array<Record<string, any>> = [];
     await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js**", async route => {
       await route.fulfill({ contentType: "application/javascript", body: `
+        var widgets = {};
+        var nextWidgetId = 0;
         window.turnstile = {
           render: function(el, options) {
+            var id = "test-widget-" + (++nextWidgetId);
             var button = document.createElement("button");
             button.type = "button"; button.textContent = "Verify test challenge";
             button.onclick = function() { options.callback("local-test-token"); };
-            el.appendChild(button); return "test-widget";
+            el.appendChild(button); widgets[id] = button; return id;
           },
-          remove: function() {}
+          remove: function(id) { if (widgets[id]) { widgets[id].remove(); delete widgets[id]; } }
         };
       ` });
     });
