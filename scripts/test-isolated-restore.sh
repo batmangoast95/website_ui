@@ -16,7 +16,8 @@ supabase start
 mapfile -t db_containers < <(docker ps --filter 'name=supabase_db_' --format '{{.ID}}')
 [[ ${#db_containers[@]} -eq 1 ]] || { echo "Expected one local database container"; exit 1; }
 db_container="${db_containers[0]}"
-mapfile -t networks < <(docker inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' "$db_container")
+[[ "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$db_container")" != "host" ]] || { echo "Refusing host-networked database"; exit 1; }
+mapfile -t networks < <(docker inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' "$db_container" | sed '/^$/d')
 for network in "${networks[@]}"; do docker network disconnect -f "$network" "$db_container"; done
 [[ -z "$(docker inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$db_container")" ]] || { echo "Database remains network connected"; exit 1; }
 cat > privileges.sql <<'SQL'
