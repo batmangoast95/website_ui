@@ -34,7 +34,12 @@ jobs:
           s = s[:idx] + s[idx:].replace('enable_confirmations = false', 'enable_confirmations = true', 1)
           p.write_text(s)
           PY
+          supabase migration new harden_public_table_privileges
+          migration=$(ls supabase/migrations/*_harden_public_table_privileges.sql)
+          printf '%s\n' 'revoke truncate, references, trigger on all tables in schema public from anon, authenticated;' > "$migration"
+          echo "Generated migration: $migration"
           supabase start
+          test "$(PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -Atc \"select count(*) from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','REFERENCES','TRIGGER')\")" = 0
       - name: Configure local test credentials
         shell: bash
         run: |
