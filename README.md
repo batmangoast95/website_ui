@@ -16,7 +16,7 @@ NOIR is a premium, editorial-style adult discovery and community platform. It us
 - Admin-managed creator profiles and listing drafts with optional creator and board associations
 - Listing review, publish and archive actions
 - Draft policy pages for privacy, terms, guidelines, affiliate disclosure and takedowns
-- GitHub Actions typecheck, build and offline browser smoke tests
+- GitHub Actions typecheck, build, offline browser smoke tests and isolated full-stack browser tests
 
 ## Supabase setup
 The current NOIR Supabase project URL and publishable key are preconfigured in `src/lib/supabase.ts`; no local environment file is needed for this project. Optional `.env.local` values can override them for another environment.
@@ -59,7 +59,7 @@ npm run test:e2e
 
 The **Connected guest browser check** workflow runs only when manually started from GitHub Actions. It reads the configured Supabase project and attempts one deliberately invalid login; do not target a production service without authorization. Run locally with `npx playwright test --config=playwright.live.config.ts` after installing Chromium. These checks do not exercise successful login or email delivery.
 
-`supabase/tests/forum_smoke.sql` is a transactional, rollback-only database smoke test intended for an isolated development project. The connected browser smoke tests use visual-only mode; real authentication and email flows still require separate end-to-end testing.
+`supabase/tests/forum_smoke.sql` is a transactional, rollback-only database smoke test intended for an isolated development project. The isolated full-stack GitHub Actions workflow starts disposable local Supabase and email services. It runs real registration, confirmation, sign-in, publishing, community, moderation and password-recovery flows, plus database authorization checks; it does not write to the connected project. The workflow runs on pushes and pull requests to main. Failure diagnostics are retained briefly. These tests cannot verify production email delivery, live settings, all security risks, or every device and browser.
 
 ## Important launch requirements
 - The 18+ notice is a self-declaration, not robust age verification. Select and implement age assurance that meets the laws and platform obligations for each launch market.
