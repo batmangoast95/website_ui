@@ -1,0 +1,49 @@
+name: Isolated full-stack browser tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.98.2
+      - run: npm install
+      - name: Prepare isolated local Supabase
+        run: |
+          supabase init
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("supabase/config.toml")
+          s = p.read_text()
+          s = s.replace('site_url = "http://127.0.0.1:3000"', 'site_url = "http://127.0.0.1:4175"')
+          s = s.replace('additional_redirect_urls = ["https://127.0.0.1:3000"]', 'additional_redirect_urls = ["http://127.0.0.1:4175/**"]')
+          section = s.index('[auth.email]')
+          idx = s.index('enable_confirmations = false', section)
+          s = s[:idx] + s[idx:].replace('enable_confirmations = false', 'enable_confirmations = true', 1)
+          p.write_text(s)
+          PY
+          supabase start
+      - name: Configure local test credentials
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          test "$API_URL" = "http://127.0.0.1:54321"
+          echo "VITE_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "NOIR_TEST_SERVICE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config=playwright.isolated.config.ts
+      - if: always()
+        run: supabase stop --no-backup
