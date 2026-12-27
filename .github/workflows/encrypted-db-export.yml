@@ -2,9 +2,6 @@ name: Encrypted database export
 # Manual only until credentials, storage policy, and a restore drill are configured.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/encrypted-db-export.yml
 permissions:
   contents: read
 jobs:
