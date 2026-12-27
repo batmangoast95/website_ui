@@ -23,6 +23,8 @@ The current NOIR Supabase project URL and publishable key are preconfigured in `
 Never put a service-role/secret key in a Vite environment variable or frontend code.
 For a new development database, apply every SQL file in `supabase/migrations/` in numeric order. Existing databases should apply only migrations not already recorded. Configure Supabase Auth redirect URLs for the local and production `/reset-password` paths.
 
+For the current local development project, the Auth site URL is `http://localhost:5173` and the reset redirect is `http://localhost:5173/reset-password`. Run Vite on that exact port; configure the actual HTTPS site URL and reset redirect before deployment. Custom SMTP is not configured, so Supabase's built-in email service is restricted and is not suitable for public registration. The current Free plan has no project backups in the dashboard; arrange and test backups before relying on this database.
+
 The migrations are a development baseline, not a production security audit. Test all RLS policies as anonymous, member, moderator and admin users before launch. Configure Supabase Auth email confirmation, allowed redirect URLs (including the local and production `/reset-password` URLs), password policy and abuse protections.
 
 ## Create forum boards
