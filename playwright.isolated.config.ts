@@ -12,7 +12,7 @@ export default defineConfig({
   retries: 0,
   timeout: 180000,
   reporter: "list",
-  use: { baseURL: "http://127.0.0.1:4175", ...devices["Desktop Chrome"] },
+  use: { baseURL: "http://127.0.0.1:4175", actionTimeout: 10000, navigationTimeout: 20000, ...devices["Desktop Chrome"] },
   webServer: {
     command: "npm run dev -- --host 127.0.0.1 --port 4175 --strictPort",
     url: "http://127.0.0.1:4175",
