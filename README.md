@@ -53,7 +53,7 @@ npm run dev
 ```bash
 npm run typecheck
 npm run build
-npx playwright install chromium
+npx playwright install chromium firefox
 npm run test:e2e
 ```
 
