@@ -1,0 +1,22 @@
+name: Connected guest browser check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/live-guest-check.yml'
+      - 'tests/live/**'
+      - 'playwright.live.config.ts'
+permissions:
+  contents: read
+jobs:
+  connected-guest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config=playwright.live.config.ts
