@@ -80,44 +80,60 @@ function ListingCard({ item, index, saved, onSave }: { item: Listing | typeof de
     {onSave && <button className={saved ? "save-button is-saved" : "save-button"} aria-label={saved ? "Remove bookmark" : "Save listing"} onClick={onSave}><Bookmark size={16} fill={saved ? "currentColor" : "none"}/></button>}
   </div><div className="card-copy"><div className="card-meta"><span>{category || "Discovery"}</span><span className="meta-dot"/><span>CURATED</span></div><h3>{title}</h3><p>{description}</p><Link to={destination} className="card-link">Explore <ArrowUpRight size={16}/></Link></div></article>;
 }
+type ForumBoard = { id:string; name:string; slug:string; description:string };
+type ForumTopic = { id:string; title:string; created_at:string; community_id:string };
+
 function HomePage() {
-  const [query, setQuery] = useState("");
-  const [communities, setCommunities] = useState<{id:string;name:string;slug:string;description:string}[]>([]);
-  const [communityStatus, setCommunityStatus] = useState<"loading" | "ready" | "error">(supabase ? "loading" : "ready");
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      if (!supabase) return;
-      const {data, error} = await supabase.from("communities").select("id,name,slug,description").eq("is_published", true).order("created_at", {ascending:false}).limit(4);
-      if (active) { setCommunities(data ?? []); setCommunityStatus(error ? "error" : "ready"); }
+  const {user,loading:authLoading}=useAuth();
+  const [query,setQuery]=useState("");
+  const [boards,setBoards]=useState<ForumBoard[]>([]);
+  const [topics,setTopics]=useState<ForumTopic[]>([]);
+  const [joined,setJoined]=useState<string[]>([]);
+  const [loading,setLoading]=useState(Boolean(supabase));
+  const [error,setError]=useState("");
+  useEffect(()=>{
+    if(authLoading)return;
+    let active=true;
+    const load=async()=>{
+      if(!supabase){setLoading(false);return;}
+      setLoading(true);setError("");
+      const {data,error:boardError}=await supabase.from("communities").select("id,name,slug,description").eq("is_published",true).order("name");
+      if(!active)return;
+      if(boardError){setError("The forum directory could not be loaded.");setLoading(false);return;}
+      const list=(data??[]) as ForumBoard[];setBoards(list);
+      if(user){
+        const {data:members,error:memberError}=await supabase.from("community_members").select("community_id").eq("user_id",user.id);
+        if(!active)return;
+        if(memberError){setError("Your community activity could not be loaded.");setLoading(false);return;}
+        const ids=(members??[]).map(x=>x.community_id);setJoined(ids);
+        if(ids.length){
+          const {data:recent,error:topicError}=await supabase.from("discussions").select("id,title,created_at,community_id").in("community_id",ids).eq("is_hidden",false).order("created_at",{ascending:false}).limit(8);
+          if(!active)return;
+          if(topicError)setError("Your recent discussions could not be loaded.");
+          setTopics((recent??[]) as ForumTopic[]);
+        }else setTopics([]);
+      }else{setJoined([]);setTopics([]);}
+      if(active)setLoading(false);
     };
-    void load();
-    return () => { active = false; };
-  }, []);
-  return <><main>
-    <section className="hero shell"><div className="hero-copy"><Eyebrow>ADULT DISCOVERY · CURATED COMMUNITY</Eyebrow><h1>Discover.<br/><em>Connect.</em> Explore.</h1><p className="hero-description">Find curated adult creators and official destinations, then join conversations in communities built around shared interests.</p>
-      <div className="hero-actions"><Link to="/explore" className="button button-gold">Start exploring <ArrowRight size={17}/></Link><Link to="/communities" className="quiet-link">Explore communities <ArrowUpRight size={16}/></Link></div>
-      <div className="hero-proof"><span className="proof-icon"><ShieldCheck size={15}/></span><span>Curated links. Independent voices. Clear choices.</span></div></div>
-      <div className="hero-visual" aria-label="Abstract NOIR editorial artwork"><div className="hero-visual-top"><span>VOL. 01 — THE DISCOVERY ISSUE</span><span>EST. 2026</span></div><div className="hero-sculpture"><div className="sculpture-ring ring-a"/><div className="sculpture-ring ring-b"/><div className="sculpture-core">N</div><div className="sculpture-glow"/></div><div className="hero-visual-bottom"><span>BEYOND THE ORDINARY</span><span>01 / 04</span></div></div>
+    void load();return()=>{active=false;};
+  },[user?.id,authLoading]);
+  const boardById=(id:string)=>boards.find(board=>board.id===id);
+  return <main className="shell forum-home">
+    <section className="forum-heading">
+      <div><Eyebrow>NOIR / COMMUNITY & DISCOVERY</Eyebrow><h1>Discover your <em>community.</em></h1><p>Explore curated adult communities, official destinations and member conversations.</p></div>
+      <form className="forum-search" onSubmit={e=>{e.preventDefault();window.location.href=`/explore?q=${encodeURIComponent(query.trim())}`;}}><Search size={18}/><input aria-label="Search discoveries" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search discoveries…"/><button className="button button-gold">Search</button></form>
     </section>
-    <section className="search-section shell"><div className="search-label"><Eyebrow>THE DISCOVERY DESK</Eyebrow><span>What are you looking for?</span></div><form className="discovery-search" onSubmit={e => { e.preventDefault(); window.location.href = `/explore?q=${encodeURIComponent(query)}`; }}><Search size={20}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search creators, communities and more..." aria-label="Search NOIR"/><button className="button button-gold" type="submit">Search <ArrowRight size={16}/></button></form><div className="popular-searches"><span>POPULAR:</span><Link to="/explore">Independent creators</Link><Link to="/communities">Communities</Link><Link to="/explore">New discoveries</Link></div></section>
-    <section className="shell purpose-section" aria-label="Ways to explore NOIR">
-      <div className="purpose-heading"><Eyebrow>START EXPLORING</Eyebrow><h2>Find your way in.</h2><p>Browse public previews. Register to join communities and save discoveries.</p></div>
-      <div className="purpose-grid">
-        <Link className="purpose-card" to="/communities"><Users size={23}/><div><h3>Communities</h3><p>Discover spaces and join member discussions.</p><span>Browse communities →</span></div></Link>
-        <Link className="purpose-card" to="/explore"><Compass size={23}/><div><h3>Discoveries</h3><p>Explore curated listings with official destinations.</p><span>Explore listings →</span></div></Link>
-        <Link className="purpose-card" to="/creators"><ShieldCheck size={23}/><div><h3>Creators</h3><p>Find creator profiles and their official links.</p><span>Discover creators →</span></div></Link>
-      </div>
-    </section>
-    <section className="shell community-preview">
-      <div className="section-title"><div><Eyebrow>COMMUNITY SPACES</Eyebrow><h2>Find a conversation.</h2><p>Explore available spaces. Membership unlocks discussions and replies.</p></div><Link to="/communities" className="text-link">View communities <ArrowRight size={16}/></Link></div>
-      {communityStatus === "loading" ? <p className="muted-copy">Loading communities…</p> : communityStatus === "error" ? <p className="muted-copy">Communities could not be loaded. Try again from the communities page.</p> : communities.length ? <div className="community-list">{communities.map(community => <Link className="community-row" key={community.id} to={`/community/${community.slug}`}><span className="community-row-icon"><Users size={20}/></span><span className="community-row-copy"><strong>{community.name}</strong><span>{community.description || "Explore this community."}</span></span><span className="community-row-action">View space <ArrowRight size={16}/></span></Link>)}</div> : <div className="community-empty"><Users size={24}/><div><strong>Community spaces are being prepared.</strong><p>Published spaces will appear here when they are available.</p></div><Link className="text-link" to="/communities">Explore communities <ArrowRight size={16}/></Link></div>}
-    </section>
-    <section className="content-section shell"><div className="section-title"><div><Eyebrow>ILLUSTRATIVE COLLECTIONS</Eyebrow><h2>The NOIR selection</h2></div><Link to="/explore" className="text-link">View all discoveries <ArrowRight size={16}/></Link></div><div className="feature-grid">{demoCards.map((item,i)=><ListingCard key={item.title} item={item} index={i}/>)}</div></section>
-    <section className="manifesto-band"><div className="shell manifesto-inner"><Eyebrow>LESS SCROLLING. MORE DISCOVERING.</Eyebrow><p>Good things are out there.<br/><em>Let's find them.</em></p><Link to="/about" className="text-link">The NOIR point of view <ArrowRight size={16}/></Link></div></section>
-    <section className="content-section shell trending-section"><div className="section-title"><div><Eyebrow>EXAMPLE DISCOVERIES</Eyebrow><h2>Explore with intention</h2></div><Link to="/explore" className="text-link">Explore everything <ArrowRight size={16}/></Link></div><div className="trending-grid">{demoCards.map((item,i)=><ListingCard key={item.title} item={{...item,title:["The Velvet Room","Studio Afterdark","The Discovery Index"][i]}} index={i+3}/>)}</div></section>
-    <section className="community-cta shell"><div className="cta-symbol"><Users size={27}/></div><div><Eyebrow>YOUR PEOPLE ARE OUT THERE</Eyebrow><h2>Discovery is better<br/>when it's shared.</h2><p>Join the conversation, save what you love and build your own corner of NOIR.</p></div><Link to="/register" className="button button-outline">Become a member <ArrowRight size={17}/></Link></section>
-  </main></>;
+    {!user&&!authLoading&&<section className="forum-welcome"><div><strong>Welcome to NOIR.</strong><p>Browse public community previews and curated listings. Create an account to join discussions and save discoveries.</p></div><Link className="button button-gold" to="/register">Create account <ArrowRight size={16}/></Link></section>}
+    <nav className="forum-quick" aria-label="Explore NOIR"><Link to="/communities"><Users size={18}/> Communities</Link><Link to="/explore"><Compass size={18}/> Discoveries</Link><Link to="/creators"><ShieldCheck size={18}/> Creators</Link><Link to="/guidelines">Community guidelines</Link></nav>
+    <div className="forum-layout">
+      <section className="forum-main"><div className="forum-section-heading"><div><Eyebrow>EXPLORE THE COMMUNITY</Eyebrow><h2>Forum boards</h2><p>Browse a space, then join to read and participate in discussions.</p></div><Link className="text-link" to="/communities">All communities <ArrowRight size={16}/></Link></div>
+        {loading?<p className="muted-copy">Loading forum boards…</p>:error&&boards.length===0?<div className="forum-empty" role="alert">{error}</div>:boards.length?<div className="forum-board-list">{boards.map(board=><Link to={`/community/${board.slug}`} className="forum-board" key={board.id}><span className="forum-board-icon"><Users size={21}/></span><span className="forum-board-content"><strong>{board.name}</strong><span>{board.description||"Explore this community."}</span></span><span className="forum-board-status">{joined.includes(board.id)?"Joined":"View board"} <ArrowRight size={15}/></span></Link>)}</div>:<div className="forum-empty"><Users size={24}/><div><strong>No boards published yet.</strong><p>Community boards will appear here when an administrator publishes them.</p></div></div>}
+      </section>
+      <aside className="forum-sidebar"><div className="forum-side-card"><Eyebrow>MEMBER ACTIVITY</Eyebrow><h2>Recent discussions</h2>{!user?<><p>Sign in to see recent discussions in communities you join.</p><Link className="button button-outline" to="/login">Sign in</Link></>:loading?<p>Loading activity…</p>:topics.length?<div className="forum-topic-list">{topics.map(topic=>{const board=boardById(topic.community_id);return board?<Link to={`/community/${board.slug}`} key={topic.id}><strong>{topic.title}</strong><span>{board.name} · {new Date(topic.created_at).toLocaleDateString()}</span></Link>:null;})}</div>:<><p>{joined.length?"There are no discussions in your communities yet.":"Join a community to see its recent discussions here."}</p><Link className="text-link" to="/communities">Explore communities <ArrowRight size={15}/></Link></>}</div>
+      <div className="forum-side-card forum-side-note"><ShieldCheck size={20}/><h2>Discover with care</h2><p>NOIR features curated listings and official destination links. Community participation requires an account.</p><Link className="text-link" to="/guidelines">Read the guidelines <ArrowRight size={15}/></Link></div></aside>
+    </div>
+    <section className="forum-discover"><div><Eyebrow>CURATED DIRECTORY</Eyebrow><h2>Explore official destinations.</h2><p>Browse creator profiles and listings selected for the NOIR directory.</p></div><Link className="button button-outline" to="/explore">Browse discoveries <ArrowRight size={16}/></Link></section>
+  </main>;
 }
 function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [username,setUsername]=useState(""); const [message,setMessage]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false); const navigate=useNavigate();
