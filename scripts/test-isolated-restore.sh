@@ -29,9 +29,9 @@ docker cp privileges.sql "$db_container:/tmp/restore-privileges.sql"
 docker cp roles.sql "$db_container:/tmp/restore-roles.sql"
 docker cp schema.sql "$db_container:/tmp/restore-schema.sql"
 docker cp data.sql "$db_container:/tmp/restore-data.sql"
-docker exec "$db_container" psql -U supabase_admin -d postgres --single-transaction --set ON_ERROR_STOP=1 \
+docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres --single-transaction --set ON_ERROR_STOP=1 \
   --file /tmp/restore-privileges.sql --file /tmp/restore-roles.sql --file /tmp/restore-schema.sql \
   --command 'SET session_replication_role = replica' --file /tmp/restore-data.sql > restore.log 2>&1 || { echo "Synthetic restore failed"; tail -20 restore.log; exit 1; }
-test "$(docker exec "$db_container" psql -U supabase_admin -d postgres -Atc "select count(*) from auth.users where email = 'noir-member@example.com'")" = 1
-test "$(docker exec "$db_container" psql -U supabase_admin -d postgres -Atc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'listings'")" = 1
+test "$(docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres -Atc "select count(*) from auth.users where email = 'noir-member@example.com'")" = 1
+test "$(docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres -Atc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'listings'")" = 1
 echo "Synthetic account and listings table restored."
