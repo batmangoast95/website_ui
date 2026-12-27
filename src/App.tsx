@@ -74,11 +74,11 @@ function AgeNotice() {
 function ListingCard({ item, index, saved, onSave }: { item: Listing | typeof demoCards[number]; index: number; saved?: boolean; onSave?: () => void }) {
   const title = item.title; const category = "category" in item && item.category && typeof item.category === "object" ? item.category.name : ("category" in item && typeof item.category === "string" ? item.category : "Discovery");
   const description = item.description; const tone = palettes[index % palettes.length];
-  const slug = "slug" in item ? item.slug : "preview";
+  const destination = "slug" in item ? `/listing/${item.slug}` : "/explore";
   return <article className="listing-card"><div className={`card-art art-${tone}`}>
     {"thumbnail_url" in item && item.thumbnail_url ? <img src={item.thumbnail_url} alt="" className="listing-thumb"/> : <><span className="art-index">0{index + 1}</span><span className="art-orbit orbit-one"/><span className="art-orbit orbit-two"/><span className="art-monogram">{title.split(" ").map(x => x[0]).slice(0,2).join("")}</span><span className="art-caption">NOIR / SELECTED</span></>}
     {onSave && <button className={saved ? "save-button is-saved" : "save-button"} aria-label={saved ? "Remove bookmark" : "Save listing"} onClick={onSave}><Bookmark size={16} fill={saved ? "currentColor" : "none"}/></button>}
-  </div><div className="card-copy"><div className="card-meta"><span>{category || "Discovery"}</span><span className="meta-dot"/><span>CURATED</span></div><h3>{title}</h3><p>{description}</p><Link to={`/listing/${slug}`} className="card-link">Explore <ArrowUpRight size={16}/></Link></div></article>;
+  </div><div className="card-copy"><div className="card-meta"><span>{category || "Discovery"}</span><span className="meta-dot"/><span>CURATED</span></div><h3>{title}</h3><p>{description}</p><Link to={destination} className="card-link">Explore <ArrowUpRight size={16}/></Link></div></article>;
 }
 function HomePage() {
   const [query, setQuery] = useState("");
