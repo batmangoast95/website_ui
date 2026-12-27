@@ -230,7 +230,7 @@ as $$
 declare
   clean_username text;
 begin
-  clean_username := lower(regexp_replace(coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)), '[^a-zA-Z0-9_]', '', 'g'));
+  clean_username := left(lower(regexp_replace(coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)), '[^a-zA-Z0-9_]', '', 'g')), 24);
   if char_length(clean_username) < 3 then
     clean_username := 'member_' || substr(new.id::text, 1, 8);
   end if;
