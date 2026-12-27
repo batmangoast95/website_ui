@@ -1,40 +1,59 @@
 # NOIR
 
-NOIR is a premium, editorial-style community and discovery platform. The initial build is a React + TypeScript + Vite frontend.
+NOIR is a premium, editorial-style adult discovery and community platform. It uses a public curated directory with member features behind Supabase authentication.
 
-## Current status
-- Responsive public homepage and navigation
-- Discovery, community, creator, login and registration route placeholders
-- Editorial listing cards and search interface
-- Supabase JS client scaffold (authentication UI and database queries are not connected yet)
-- Age notice UI (not a legal age-verification system)
+## Implemented
+- Responsive dark editorial homepage and global 18+ self-attestation notice
+- Supabase client scaffold using the public publishable key
+- Email/password registration and sign-in, session persistence and sign-out
+- Member dashboard with saved discoveries
+- Live public directory reading published listings from PostgreSQL
+- Listing detail pages with official/affiliate outbound links and click records
+- Authenticated listing reports for rights, consent, safety and broken-link concerns
+- Community directory with join/leave membership actions
+- Admin-only listing draft creation, review queue, publish and archive actions
+- Draft policy pages for privacy, terms, guidelines, affiliate disclosure and takedowns
+- GitHub Actions typecheck/build workflow
 
 ## Supabase setup
-1. In the project root, copy `.env.example` to `.env.local`.
+1. Copy `.env.example` to `.env.local` in the project root.
 2. Set `VITE_SUPABASE_URL` to your project URL.
 3. Set `VITE_SUPABASE_PUBLISHABLE_KEY` to your Supabase publishable key.
 4. Never put a service-role/secret key in a Vite environment variable or frontend code.
 5. In Supabase Dashboard → SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql` first, then `supabase/migrations/0002_security_hardening.sql`.
 
-The SQL migration is an initial development schema, not a production security audit. Review RLS policies, test access as anonymous/member/moderator/admin users, and assign the first admin manually only after confirming the correct auth user UUID.
+The migrations are a development baseline, not a production security audit. Test all RLS policies as anonymous, member, moderator and admin users before launch. Configure Supabase Auth email confirmation, allowed redirect URLs, password policy and abuse protections.
+
+## First admin account
+After creating your own account, find its UUID in Supabase Authentication → Users. In the SQL Editor, assign the admin role to that exact UUID:
+
+```sql
+insert into public.user_roles (user_id, role)
+values ('YOUR-AUTH-USER-UUID', 'admin')
+on conflict (user_id) do update set role = 'admin';
+```
+
+Never grant admin or moderator roles from the public client.
 
 ## Run locally
 ```bash
 npm install
 npm run dev
-```
+``
 
-## Build
+## Build checks
 ```bash
 npm run typecheck
 npm run build
-```
+``
 
-## Next milestones
-1. Connect Supabase Auth to registration, login, logout and session state.
-2. Add server-enforced roles and test row-level security.
-3. Build admin publishing and moderation workflows.
-4. Add approved official destination links and affiliate click tracking.
-5. Add privacy, terms, community guidelines, reporting and age-assurance flows.
+## Important launch requirements
+- The 18+ notice is a self-declaration, not robust age verification. Select and implement age assurance that meets the laws and platform obligations for each launch market.
+- NOIR's initial model is official outbound links and editorial descriptions, not hosting or re-uploading third-party videos or images.
+- Never publish leaked, pirated, stolen, non-consensual, coercive or underage material. Require documented distribution rights, performer consent and age eligibility.
+- Configure a monitored rights/privacy contact, rapid report review, takedown workflow and repeat-infringer policy.
+- Review privacy, retention, cookies, analytics, affiliate disclosures and terms with qualified counsel before public launch.
+- Confirm that hosting, payment, analytics, email and affiliate providers permit the intended adult-oriented discovery business.
+- The app's RLS policies and outbound-link flow require security testing; frontend route guards are not a security boundary.
 
 Never commit `.env.local`, API keys, service-role keys, passwords or other secrets.
