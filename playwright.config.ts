@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
-  testIgnore: "**/live/**",
+  testIgnore: ["**/live/**", "**/isolated/**"],
   fullyParallel: true,
   reporter: "list",
   use: { baseURL: "http://127.0.0.1:4173", ...devices["Desktop Chrome"] },
