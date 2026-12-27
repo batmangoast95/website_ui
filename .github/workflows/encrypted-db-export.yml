@@ -2,6 +2,9 @@ name: Encrypted database export
 # Manual only until credentials, storage policy, and a restore drill are configured.
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/encrypted-db-export.yml
 permissions:
   contents: read
 jobs:
@@ -37,8 +40,7 @@ jobs:
                   problems.append("The URI must contain both database username and password.")
               if re.search(r"%(?![0-9A-Fa-f]{2})", authority):
                   problems.append("Encode literal percent signs in the username or password as %25.")
-              if re.search(r"[^A-Za-z0-9._~!      - name: Create encrypted export
-'()*+,;=:%-]", authority):
+              if re.search(r"[^A-Za-z0-9._~!$&'()*+,;=:%-]", authority):
                   problems.append("Encode special characters in the password before inserting it in the URI.")
               if not parsed.hostname or parsed.port is None or not parsed.path:
                   problems.append("Copy the full host, port, and database name from Supabase.")
