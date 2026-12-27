@@ -1,127 +1,163 @@
-import { useState, type ReactNode } from "react";
-import { Link, Route, Routes } from "react-router-dom";
-import {
-  ArrowDownRight, ArrowRight, Bookmark, Check, Menu, Search, ShieldCheck, Users, X
-} from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, Route, Routes, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRight, ArrowUpRight, Bookmark, Check, Compass, LogOut, Menu, Search, ShieldCheck, Users, X } from "lucide-react";
+import type { Session, User } from "@supabase/supabase-js";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
-type Listing = {
-  title: string;
-  category: string;
-  description: string;
-  tag: string;
-  tone: string;
-};
+type AuthValue = { user: User | null; session: Session | null; role: string; loading: boolean; refreshRole: () => Promise<void> };
+const AuthContext = createContext<AuthValue>({ user: null, session: null, role: "visitor", loading: true, refreshRole: async () => {} });
+function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [role, setRole] = useState("visitor");
+  const [loading, setLoading] = useState(true);
+  const refreshRole = async () => {
+    if (!supabase) { setRole("visitor"); return; }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setRole("visitor"); return; }
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle();
+    setRole(data?.role ?? "member");
+  };
+  useEffect(() => {
+    if (!supabase) { setLoading(false); return; }
+    supabase.auth.getSession().then(async ({ data }) => {
+      setSession(data.session);
+      if (data.session?.user) await refreshRole();
+      setLoading(false);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      window.setTimeout(() => { void refreshRole(); }, 0);
+      setLoading(false);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+  const value = useMemo(() => ({ user: session?.user ?? null, session, role, loading, refreshRole }), [session, role, loading]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+const useAuth = () => useContext(AuthContext);
 
-const featured: Listing[] = [
+type Listing = { id: string; title: string; slug: string; description: string; thumbnail_url: string | null; verification_status: string; category?: { name: string } | null; };
+const palettes = ["plum", "copper", "blue", "wine", "amber", "forest"];
+const demoCards = [
   { title: "The After Hours Edit", category: "Curated collection", description: "A considered guide to independent spaces and late-night culture.", tag: "EDITOR'S PICK", tone: "plum" },
   { title: "Creator Conversations", category: "Community", description: "Thoughtful discussions with people shaping digital culture.", tag: "COMMUNITY", tone: "copper" },
   { title: "Independent Discoveries", category: "Directory", description: "Explore verified destinations beyond the usual algorithm.", tag: "NEW & NOTED", tone: "blue" }
 ];
 
-const trending: Listing[] = [
-  { title: "The Velvet Room", category: "Community", description: "A private members' space for culture, recommendations and conversation.", tag: "TRENDING", tone: "wine" },
-  { title: "Studio Afterdark", category: "Creator", description: "An independent creator profile with official destination links.", tag: "CREATOR SPOTLIGHT", tone: "amber" },
-  { title: "The Discovery Index", category: "Directory", description: "A hand-picked index of independent platforms and experiences.", tag: "VERIFIED LINK", tone: "forest" }
-];
-
+function Eyebrow({ children }: { children: ReactNode }) { return <div className="eyebrow"><span className="eyebrow-line"/>{children}</div>; }
 function Header() {
   const [open, setOpen] = useState(false);
-  return <header className="site-header">
-    <div className="header-inner">
-      <Link to="/" className="wordmark" aria-label="NOIR home">NOIR<span>®</span></Link>
-      <nav className={open ? "main-nav is-open" : "main-nav"}>
-        <Link to="/explore" onClick={() => setOpen(false)}>Discover</Link>
-        <Link to="/communities" onClick={() => setOpen(false)}>Communities</Link>
-        <Link to="/creators" onClick={() => setOpen(false)}>Creators</Link>
-      </nav>
-      <div className="header-actions">
-        <button className="icon-button search-trigger" aria-label="Search" onClick={() => document.getElementById("discovery-search")?.scrollIntoView({ behavior: "smooth" })}><Search size={18}/></button>
-        <Link className="login-link" to="/login">Sign in</Link>
-        <Link className="button button-small button-gold" to="/register">Join NOIR <ArrowRight size={15}/></Link>
-      </div>
-      <button className="icon-button mobile-menu" aria-label="Toggle menu" onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
+  const { user } = useAuth();
+  const close = () => setOpen(false);
+  return <header className="site-header"><div className="header-inner">
+    <Link to="/" className="wordmark" aria-label="NOIR home">NOIR<span>®</span></Link>
+    <nav className={open ? "main-nav is-open" : "main-nav"}>
+      <Link to="/explore" onClick={close}>Discover</Link><Link to="/communities" onClick={close}>Communities</Link><Link to="/creators" onClick={close}>Creators</Link>
+    </nav>
+    <div className="header-actions"><Link className="icon-button search-trigger" to="/explore" aria-label="Search"><Search size={18}/></Link>
+      {user ? <Link className="login-link" to="/dashboard">My NOIR</Link> : <Link className="login-link" to="/login">Sign in</Link>}
+      <Link className="button button-small button-gold" to={user ? "/dashboard" : "/register"}>{user ? "Dashboard" : "Join NOIR"} <ArrowRight size={15}/></Link>
     </div>
-  </header>;
+    <button className="icon-button mobile-menu" aria-label="Toggle menu" onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
+  </div></header>;
 }
-
-function Eyebrow({ children }: { children: ReactNode }) {
-  return <div className="eyebrow"><span className="eyebrow-line"/>{children}</div>;
+function Footer() { return <footer className="site-footer"><div className="shell footer-main"><div><Link to="/" className="wordmark footer-logo">NOIR<span>®</span></Link><p>An independent guide to the<br/>interesting corners of the internet.</p></div><div className="footer-links">
+  <div><b>EXPLORE</b><Link to="/explore">Discover</Link><Link to="/communities">Communities</Link><Link to="/creators">Creators</Link></div>
+  <div><b>NOIR</b><Link to="/about">About</Link><Link to="/guidelines">Guidelines</Link><Link to="/contact">Contact</Link></div>
+  <div><b>INFORMATION</b><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/dmca">Rights & takedowns</Link><Link to="/affiliate-disclosure">Affiliate disclosure</Link></div>
+</div></div><div className="shell footer-bottom"><span>© 2026 NOIR. All rights reserved.</span><span>INDEPENDENT BY DESIGN.</span></div></footer>; }
+function AgeNotice() {
+  const [accepted, setAccepted] = useState(() => sessionStorage.getItem("noir-age-confirmed") === "yes");
+  if (accepted) return null;
+  return <div className="age-notice"><div><span className="age-mark">18+</span><div><strong>Adults only</strong><p>NOIR is intended for adults aged 18 and over. Continuing confirms that you meet the minimum age required where you live. This self-declaration is not formal age verification.</p></div></div><button onClick={() => { sessionStorage.setItem("noir-age-confirmed", "yes"); setAccepted(true); }} className="button button-gold">I am 18 or older <Check size={16}/></button></div>;
 }
-
-function SectionTitle({ eyebrow, title, action }: { eyebrow: string; title: string; action?: string }) {
-  return <div className="section-title"><div><Eyebrow>{eyebrow}</Eyebrow><h2>{title}</h2></div>{action && <Link to="/explore" className="text-link">{action}<ArrowRight size={16}/></Link>}</div>;
+function ListingCard({ item, index, saved, onSave }: { item: Listing | typeof demoCards[number]; index: number; saved?: boolean; onSave?: () => void }) {
+  const title = item.title; const category = "category" in item && item.category && typeof item.category === "object" ? item.category.name : ("category" in item ? item.category : "Discovery");
+  const description = item.description; const tone = palettes[index % palettes.length];
+  const slug = "slug" in item ? item.slug : "preview";
+  return <article className="listing-card"><div className={`card-art art-${tone}`}>
+    {"thumbnail_url" in item && item.thumbnail_url ? <img src={item.thumbnail_url} alt="" className="listing-thumb"/> : <><span className="art-index">0{index + 1}</span><span className="art-orbit orbit-one"/><span className="art-orbit orbit-two"/><span className="art-monogram">{title.split(" ").map(x => x[0]).slice(0,2).join("")}</span><span className="art-caption">NOIR / SELECTED</span></>}
+    {onSave && <button className={saved ? "save-button is-saved" : "save-button"} aria-label={saved ? "Remove bookmark" : "Save listing"} onClick={onSave}><Bookmark size={16} fill={saved ? "currentColor" : "none"}/></button>}
+  </div><div className="card-copy"><div className="card-meta"><span>{category || "Discovery"}</span><span className="meta-dot"/><span>CURATED</span></div><h3>{title}</h3><p>{description}</p><Link to={`/listing/${slug}`} className="card-link">Explore <ArrowUpRight size={16}/></Link></div></article>;
 }
-
-function ListingCard({ item, index }: { item: Listing; index: number }) {
-  return <article className="listing-card">
-    <div className={`card-art art-${item.tone}`}>
-      <span className="art-index">0{index + 1}</span>
-      <span className="art-orbit orbit-one"/><span className="art-orbit orbit-two"/>
-      <span className="art-monogram">{item.title.split(" ").map(x => x[0]).slice(0,2).join("")}</span>
-      <span className="art-caption">NOIR / SELECTED</span>
-      <button className="save-button" aria-label="Save listing"><Bookmark size={16}/></button>
-    </div>
-    <div className="card-copy"><div className="card-meta"><span>{item.category}</span><span className="meta-dot"/> <span>{item.tag}</span></div><h3>{item.title}</h3><p>{item.description}</p><Link to="/listing/preview" className="card-link">Explore <ArrowUpRightIcon/></Link></div>
-  </article>;
-}
-function ArrowUpRightIcon() { return <ArrowDownRight size={16} className="diagonal-arrow"/>; }
-
 function HomePage() {
   const [query, setQuery] = useState("");
-  const [ageAccepted, setAgeAccepted] = useState(false);
-  return <>
-    <main>
-      <section className="hero shell">
-        <div className="hero-copy">
-          <Eyebrow>AN INDEPENDENT DISCOVERY COMMUNITY</Eyebrow>
-          <h1>Find your<br/><em>next</em> something.</h1>
-          <p className="hero-description">A more considered way to discover communities, creators and destinations worth your time.</p>
-          <div className="hero-actions"><Link to="/explore" className="button button-gold">Start exploring <ArrowRight size={17}/></Link><Link to="/communities" className="quiet-link">Explore communities <ArrowDownRight size={16}/></Link></div>
-          <div className="hero-proof"><span className="proof-icon"><ShieldCheck size={15}/></span><span>Curated links. Independent voices. Clear choices.</span></div>
-        </div>
-        <div className="hero-visual" aria-label="Abstract NOIR editorial artwork">
-          <div className="hero-visual-top"><span>VOL. 01 — THE DISCOVERY ISSUE</span><span>EST. 2026</span></div>
-          <div className="hero-sculpture"><div className="sculpture-ring ring-a"/><div className="sculpture-ring ring-b"/><div className="sculpture-core">N</div><div className="sculpture-glow"/></div>
-          <div className="hero-visual-bottom"><span>BEYOND THE ORDINARY</span><span>01 / 04</span></div>
-        </div>
-      </section>
-      <section className="search-section shell" id="discovery-search">
-        <div className="search-label"><Eyebrow>THE DISCOVERY DESK</Eyebrow><span>What are you looking for?</span></div>
-        <form className="discovery-search" onSubmit={e => { e.preventDefault(); window.location.href = `/explore?q=${encodeURIComponent(query)}`; }}>
-          <Search size={20}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search creators, communities and more..." aria-label="Search NOIR"/><button className="button button-gold" type="submit">Search <ArrowRight size={16}/></button>
-        </form>
-        <div className="popular-searches"><span>POPULAR:</span><Link to="/explore">Independent creators</Link><Link to="/communities">Communities</Link><Link to="/explore">New discoveries</Link></div>
-      </section>
-      <section className="content-section shell">
-        <SectionTitle eyebrow="A GOOD PLACE TO BEGIN" title="The NOIR selection" action="View all discoveries"/>
-        <div className="feature-grid">{featured.map((item, i) => <ListingCard key={item.title} item={item} index={i}/>)}</div>
-      </section>
-      <section className="manifesto-band">
-        <div className="shell manifesto-inner"><Eyebrow>LESS SCROLLING. MORE DISCOVERING.</Eyebrow><p>Good things are out there.<br/><em>Let's find them.</em></p><Link to="/about" className="text-link">The NOIR point of view <ArrowRight size={16}/></Link></div>
-      </section>
-      <section className="content-section shell trending-section">
-        <SectionTitle eyebrow="WHAT'S GETTING NOTICED" title="Trending discoveries" action="Explore everything"/>
-        <div className="trending-grid">{trending.map((item, i) => <ListingCard key={item.title} item={item} index={i}/>)}</div>
-      </section>
-      <section className="community-cta shell"><div className="cta-symbol"><Users size={27}/></div><div><Eyebrow>YOUR PEOPLE ARE OUT THERE</Eyebrow><h2>Discovery is better<br/>when it's shared.</h2><p>Join the conversation, save what you love and build your own corner of NOIR.</p></div><Link to="/register" className="button button-outline">Become a member <ArrowRight size={17}/></Link></section>
-    </main>
-    <footer className="site-footer"><div className="shell footer-main"><div><Link to="/" className="wordmark footer-logo">NOIR<span>®</span></Link><p>An independent guide to the<br/>interesting corners of the internet.</p></div><div className="footer-links"><div><b>EXPLORE</b><Link to="/explore">Discover</Link><Link to="/communities">Communities</Link><Link to="/creators">Creators</Link></div><div><b>NOIR</b><Link to="/about">About</Link><Link to="/guidelines">Guidelines</Link><Link to="/contact">Contact</Link></div><div><b>INFORMATION</b><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/affiliate-disclosure">Affiliate disclosure</Link></div></div></div><div className="shell footer-bottom"><span>© 2026 NOIR. All rights reserved.</span><span>INDEPENDENT BY DESIGN.</span></div></footer>
-    {!ageAccepted && <div className="age-notice"><div><span className="age-mark">18+</span><div><strong>Adults only</strong><p>NOIR is intended for adults aged 18 and over. By continuing, you confirm that you meet the minimum age required in your location.</p></div></div><button onClick={() => setAgeAccepted(true)} className="button button-gold">I am 18 or older <Check size={16}/></button></div>}
-  </>;
+  return <><main>
+    <section className="hero shell"><div className="hero-copy"><Eyebrow>AN INDEPENDENT DISCOVERY COMMUNITY</Eyebrow><h1>Find your<br/><em>next</em> something.</h1><p className="hero-description">A more considered way to discover communities, creators and destinations worth your time.</p>
+      <div className="hero-actions"><Link to="/explore" className="button button-gold">Start exploring <ArrowRight size={17}/></Link><Link to="/communities" className="quiet-link">Explore communities <ArrowUpRight size={16}/></Link></div>
+      <div className="hero-proof"><span className="proof-icon"><ShieldCheck size={15}/></span><span>Curated links. Independent voices. Clear choices.</span></div></div>
+      <div className="hero-visual" aria-label="Abstract NOIR editorial artwork"><div className="hero-visual-top"><span>VOL. 01 — THE DISCOVERY ISSUE</span><span>EST. 2026</span></div><div className="hero-sculpture"><div className="sculpture-ring ring-a"/><div className="sculpture-ring ring-b"/><div className="sculpture-core">N</div><div className="sculpture-glow"/></div><div className="hero-visual-bottom"><span>BEYOND THE ORDINARY</span><span>01 / 04</span></div></div>
+    </section>
+    <section className="search-section shell"><div className="search-label"><Eyebrow>THE DISCOVERY DESK</Eyebrow><span>What are you looking for?</span></div><form className="discovery-search" onSubmit={e => { e.preventDefault(); window.location.href = `/explore?q=${encodeURIComponent(query)}`; }}><Search size={20}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search creators, communities and more..." aria-label="Search NOIR"/><button className="button button-gold" type="submit">Search <ArrowRight size={16}/></button></form><div className="popular-searches"><span>POPULAR:</span><Link to="/explore">Independent creators</Link><Link to="/communities">Communities</Link><Link to="/explore">New discoveries</Link></div></section>
+    <section className="content-section shell"><div className="section-title"><div><Eyebrow>A GOOD PLACE TO BEGIN</Eyebrow><h2>The NOIR selection</h2></div><Link to="/explore" className="text-link">View all discoveries <ArrowRight size={16}/></Link></div><div className="feature-grid">{demoCards.map((item,i)=><ListingCard key={item.title} item={item} index={i}/>)}</div></section>
+    <section className="manifesto-band"><div className="shell manifesto-inner"><Eyebrow>LESS SCROLLING. MORE DISCOVERING.</Eyebrow><p>Good things are out there.<br/><em>Let's find them.</em></p><Link to="/about" className="text-link">The NOIR point of view <ArrowRight size={16}/></Link></div></section>
+    <section className="content-section shell trending-section"><div className="section-title"><div><Eyebrow>BUILT AROUND GOOD DISCOVERY</Eyebrow><h2>Explore with intention</h2></div><Link to="/explore" className="text-link">Explore everything <ArrowRight size={16}/></Link></div><div className="trending-grid">{demoCards.map((item,i)=><ListingCard key={item.title} item={{...item,title:["The Velvet Room","Studio Afterdark","The Discovery Index"][i]}} index={i+3}/>)}</div></section>
+    <section className="community-cta shell"><div className="cta-symbol"><Users size={27}/></div><div><Eyebrow>YOUR PEOPLE ARE OUT THERE</Eyebrow><h2>Discovery is better<br/>when it's shared.</h2><p>Join the conversation, save what you love and build your own corner of NOIR.</p></div><Link to="/register" className="button button-outline">Become a member <ArrowRight size={17}/></Link></section>
+  </main><Footer/><AgeNotice/></>;
 }
-
-function SimplePage({ title, description }: { title: string; description: string }) {
-  return <main className="simple-page shell"><Eyebrow>THE NOIR DIRECTORY</Eyebrow><h1>{title}</h1><p>{description}</p><Link to="/" className="button button-gold">Back to home <ArrowRight size={16}/></Link></main>;
+function AuthPage({ mode }: { mode: "login" | "register" }) {
+  const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [username,setUsername]=useState(""); const [message,setMessage]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false); const navigate=useNavigate();
+  const submit=async(e:FormEvent)=>{e.preventDefault();setError("");setMessage("");if(!supabase){setError("Supabase is not configured. Add your project settings to .env.local and restart the app.");return;}setBusy(true);
+    try { if(mode==="register"){const {data,error:err}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:username}}});if(err)throw err;if(data.session){navigate("/dashboard");}else{setMessage("Account created. Check your email for the confirmation link, then sign in.");}}else{const {error:err}=await supabase.auth.signInWithPassword({email,password});if(err)throw err;navigate("/dashboard");}}
+    catch(err){setError(err instanceof Error?err.message:"Something went wrong. Please try again.");}finally{setBusy(false);}
+  };
+  return <main className="auth-wrap shell"><div className="auth-panel"><Eyebrow>THE NOIR MEMBERSHIP</Eyebrow><h1>{mode==="login"?"Welcome back.":"Make yourself at home."}</h1><p>{mode==="login"?"Sign in to continue to your saved discoveries and communities.":"Create an account to save discoveries and join conversations."}</p>
+    {!isSupabaseConfigured && <div className="notice-inline">Database connection is not configured in this runtime. Authentication will become available after environment setup.</div>}
+    <form className="auth-form" onSubmit={submit}>{mode==="register"&&<label>Username<input required minLength={3} maxLength={24} value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" placeholder="your_username"/></label>}
+      <label>Email address<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com"/></label>
+      <label>Password<input required type="password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==="login"?"current-password":"new-password"} placeholder="At least 8 characters"/></label>
+      {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}
+      <button className="button button-gold auth-submit" disabled={busy}>{busy?"Please wait…":mode==="login"?"Sign in":"Create account"} <ArrowRight size={16}/></button>
+    </form><p className="auth-switch">{mode==="login"?"New to NOIR?":"Already a member?"} <Link to={mode==="login"?"/register":"/login"}>{mode==="login"?"Create an account":"Sign in"}</Link></p>
+  </div></main>;
 }
-
-export default function App() {
-  return <><Header/><Routes>
-    <Route path="/" element={<HomePage/>}/>
-    <Route path="/explore" element={<SimplePage title="Discover something different." description="A curated directory of independent destinations is coming into focus. Explore the NOIR selection from the homepage."/>}/>
-    <Route path="/communities" element={<SimplePage title="Find your people." description="Explore communities built around shared interests, conversation and discovery."/>}/>
-    <Route path="/creators" element={<SimplePage title="Meet independent creators." description="A considered directory of creator profiles and their official destinations."/>}/>
-    <Route path="/login" element={<SimplePage title="Welcome back." description="Member sign-in will be connected when authentication is configured."/>}/>
-    <Route path="/register" element={<SimplePage title="A place in NOIR." description="Create your member account when registration is enabled."/>}/>
-    <Route path="*" element={<SimplePage title="Page not found." description="That destination is not part of this edition."/>}/>
-  </Routes></>;
+function Protected({ children, admin=false }: { children: ReactNode; admin?: boolean }) {
+  const {user,role,loading}=useAuth();
+  if(loading)return <main className="simple-page shell"><p>Loading your NOIR account…</p></main>;
+  if(!user)return <Navigate to="/login" replace/>;
+  if(admin && role!=="admin")return <Navigate to="/dashboard" replace/>;
+  return <>{children}</>;
 }
+function Dashboard() {
+  const {user,role}=useAuth(); const [saved,setSaved]=useState<Listing[]>([]); const [error,setError]=useState("");
+  useEffect(()=>{let active=true;const load=async()=>{if(!supabase||!user)return;const {data,error:err}=await supabase.from("bookmarks").select("listing:listings(id,title,slug,description,thumbnail_url,verification_status,category:categories(name))").eq("user_id",user.id);if(active){if(err)setError(err.message);else setSaved((data??[]).map((x:any)=>x.listing).filter(Boolean));}};void load();return()=>{active=false;};},[user]);
+  const signOut=async()=>{await supabase?.auth.signOut();};
+  return <main className="shell member-page"><div className="member-heading"><div><Eyebrow>YOUR NOIR</Eyebrow><h1>Your space.</h1><p>Signed in as {user?.email}</p></div><button className="button button-outline" onClick={signOut}><LogOut size={16}/> Sign out</button></div>
+    <div className="member-stats"><div><span>MEMBERSHIP</span><strong>{role.toUpperCase()}</strong></div><div><span>SAVED DISCOVERIES</span><strong>{saved.length}</strong></div></div>
+    <div className="section-title"><div><Eyebrow>YOUR COLLECTION</Eyebrow><h2>Saved discoveries</h2></div><Link to="/explore" className="text-link">Find more <ArrowRight size={16}/></Link></div>
+    {error&&<p className="form-error">{error}</p>}{saved.length? <div className="feature-grid">{saved.map((item,i)=><ListingCard key={item.id} item={item} index={i}/>)}</div>:<div className="empty-state"><Bookmark size={24}/><h3>Your collection starts here.</h3><p>Save listings while you explore and they will appear in this space.</p><Link to="/explore" className="button button-gold">Discover NOIR <ArrowRight size={16}/></Link></div>}
+    {role==="admin"&&<Link to="/admin" className="admin-shortcut">Open publishing studio <ArrowUpRight size={16}/></Link>}
+  </main>;
+}
+function ExplorePage() {
+  const [params,setParams]=useSearchParams(); const [query,setQuery]=useState(params.get("q")??""); const [listings,setListings]=useState<Listing[]>([]); const [saved,setSaved]=useState<string[]>([]); const [loading,setLoading]=useState(true); const [error,setError]=useState(""); const {user}=useAuth();
+  useEffect(()=>{let active=true;const load=async()=>{if(!supabase){setLoading(false);return;}let req=supabase.from("listings").select("id,title,slug,description,thumbnail_url,verification_status,category:categories(name)").eq("publication_status","published").order("published_at",{ascending:false});if(query.trim())req=req.ilike("title",`%${query.trim().replace(/[%_]/g,"")}%`);const {data,error:err}=await req;if(active){if(err)setError(err.message);else setListings((data??[]) as unknown as Listing[]);setLoading(false);}};setLoading(true);void load();return()=>{active=false;};},[query]);
+  useEffect(()=>{let active=true;const load=async()=>{if(!supabase||!user)return;const {data}=await supabase.from("bookmarks").select("listing_id").eq("user_id",user.id);if(active)setSaved((data??[]).map(x=>x.listing_id));};void load();return()=>{active=false;};},[user]);
+  const search=(e:FormEvent)=>{e.preventDefault();setParams(query?{q:query}:{})};
+  const toggle=async(id:string)=>{if(!user){window.location.href="/login";return;}if(!supabase)return;const exists=saved.includes(id);if(exists){const {error:err}=await supabase.from("bookmarks").delete().eq("listing_id",id).eq("user_id",user.id);if(!err)setSaved(s=>s.filter(x=>x!==id));}else{const {error:err}=await supabase.from("bookmarks").insert({listing_id:id,user_id:user.id});if(!err)setSaved(s=>[...s,id]);}};
+  return <main className="shell directory-page"><div className="directory-heading"><Eyebrow>THE NOIR DIRECTORY</Eyebrow><h1>Discover something<br/><em>different.</em></h1><p>Curated independent destinations. Clear official links. No scraped or rehosted content.</p></div>
+    <form className="directory-search" onSubmit={search}><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search the directory…"/><button className="button button-gold">Search</button></form>
+    <div className="directory-meta"><span>{loading?"Loading…":`${listings.length} published discoveries`}</span><span>ADMIN-CURATED · OFFICIAL DESTINATIONS</span></div>
+    {error&&<div className="notice-inline">{error}</div>}{loading?<p className="muted-copy">Loading the directory…</p>:listings.length?<div className="feature-grid">{listings.map((item,i)=><ListingCard key={item.id} item={item} index={i} saved={saved.includes(item.id)} onSave={()=>void toggle(item.id)}/>)}</div>:<div className="empty-state"><Compass size={26}/><h3>{isSupabaseConfigured?"The directory is being curated.":"Connect NOIR to start exploring."}</h3><p>{isSupabaseConfigured?"New discoveries will appear here after an administrator verifies and publishes them.":"The public directory will load published listings from your Supabase project."}</p></div>}
+  </main>;
+}
+function ListingPage(){const {slug}=useParamsCompat();const [item,setItem]=useState<any>(null);const [link,setLink]=useState<any>(null);const [loading,setLoading]=useState(true);useEffect(()=>{let active=true;const load=async()=>{if(!supabase){setLoading(false);return;}const {data}=await supabase.from("listings").select("*,category:categories(name),creator:creators(name)").eq("slug",slug).eq("publication_status","published").maybeSingle();if(data){const {data:links}=await supabase.from("listing_links").select("id,label,official_url,affiliate_url").eq("listing_id",data.id).eq("is_active",true).limit(1).maybeSingle();if(active){setItem(data);setLink(links);}}setLoading(false);};void load();return()=>{active=false;};},[slug]);const open=async()=>{if(!link)return;await supabase?.from("affiliate_clicks").insert({listing_link_id:link.id});window.open(link.affiliate_url||link.official_url,"_blank","noopener,noreferrer");};return <main className="shell detail-page">{loading?<p>Loading discovery…</p>:!item?<div className="empty-state"><h2>This discovery isn't available.</h2><Link to="/explore" className="button button-gold">Back to discover</Link></div>:<><Eyebrow>NOIR / VERIFIED DISCOVERY</Eyebrow><h1>{item.title}</h1><p>{item.description}</p><div className="detail-trust"><ShieldCheck size={18}/> Official destination link · Independently curated</div>{link&&<button className="button button-gold" onClick={()=>void open()}>{link.label||"Visit official destination"} <ArrowUpRight size={16}/></button>}<p className="muted-copy">NOIR links to third-party destinations and does not host or reproduce their content. External sites have their own terms and privacy practices.</p></>}</main>;}
+function useParamsCompat(){const [params]=useSearchParams();return {slug:window.location.pathname.split("/").filter(Boolean).pop()??""};}
+function AdminPage(){
+  const [title,setTitle]=useState("");const [slug,setSlug]=useState("");const [description,setDescription]=useState("");const [officialUrl,setOfficialUrl]=useState("");const [affiliateUrl,setAffiliateUrl]=useState("");const [status,setStatus]=useState("");const [busy,setBusy]=useState(false);const {user}=useAuth();
+  const submit=async(e:FormEvent)=>{e.preventDefault();setStatus("");if(!supabase||!user)return;try{const official=new URL(officialUrl);if(official.protocol!=="https:")throw new Error("Official destination must use HTTPS.");if(affiliateUrl&&new URL(affiliateUrl).protocol!=="https:")throw new Error("Affiliate destination must use HTTPS.");setBusy(true);const safeSlug=slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/^-|-$/g,"");const {data,error}=await supabase.from("listings").insert({title:title.trim(),slug:safeSlug,description:description.trim(),publication_status:"draft",verification_status:"pending",created_by:user.id}).select("id").single();if(error)throw error;const {error:linkError}=await supabase.from("listing_links").insert({listing_id:data.id,official_url:official.href,affiliate_url:affiliateUrl||null,label:"Visit official destination"});if(linkError)throw linkError;setTitle("");setSlug("");setDescription("");setOfficialUrl("");setAffiliateUrl("");setStatus("Draft created. Verify rights, consent, age restrictions and destination details before publishing it in the Supabase dashboard.");}catch(err){setStatus(err instanceof Error?err.message:"Could not create draft.");}finally{setBusy(false);}};
+  return <main className="shell admin-page"><Eyebrow>NOIR / ADMIN</Eyebrow><h1>Publishing studio.</h1><p>Create a draft listing. Publishing remains a separate admin action after review.</p><form className="admin-form" onSubmit={submit}><label>Listing title<input required value={title} onChange={e=>{setTitle(e.target.value);if(!slug)setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));}}/></label><label>URL slug<input required pattern="[a-z0-9-]+" value={slug} onChange={e=>setSlug(e.target.value)}/></label><label>Description<textarea required maxLength={1000} rows={4} value={description} onChange={e=>setDescription(e.target.value)}/></label><label>Official destination URL<input required type="url" placeholder="https://…" value={officialUrl} onChange={e=>setOfficialUrl(e.target.value)}/></label><label>Affiliate URL (optional)<input type="url" placeholder="https://…" value={affiliateUrl} onChange={e=>setAffiliateUrl(e.target.value)}/></label><button className="button button-gold" disabled={busy}>{busy?"Creating…":"Create draft"} <ArrowRight size={16}/></button>{status&&<p className="notice-inline">{status}</p>}</form><p className="muted-copy">Only accounts granted the admin role in the database can access this page. Never list material without documented distribution rights and appropriate performer consent.</p></main>;
+}
+const legalCopy:Record<string,{title:string;body:string[]}>={
+  about:{title:"A more considered internet.",body:["NOIR is an independent discovery and community directory. We help adults find creators, communities and third-party destinations through curated listings and official links.","NOIR does not host or re-upload third-party media. Listings are reviewed before publication and may be removed when rights, consent or safety concerns arise."]},
+  guidelines:{title:"Community guidelines.",body:["NOIR is an adults-only service. Do not post or request content involving minors, non-consensual intimate imagery, coercion, trafficking, hidden-camera material, or anyone whose age or consent cannot be verified.","Do not upload copyrighted or intimate material unless you have documented authority to distribute it. No doxxing, threats, harassment, impersonation, spam, or illegal activity.","Use the reporting process to flag suspected abuse, unlawful content, rights violations or unsafe links. Moderators may remove content or suspend accounts while reviewing reports."]},
+  privacy:{title:"Privacy, by design.",body:["NOIR uses account information to provide membership features, saved listings and community participation. We aim to collect only what is needed to operate the service.","Do not submit sensitive personal information in public profile fields or discussions. Production launch requires a final privacy review, retention schedule, cookie/analytics review and a contact for privacy requests."]},
+  terms:{title:"Terms of use.",body:["NOIR is a discovery and community service for adults. You are responsible for complying with the laws that apply where you access the service and for the terms of third-party destinations.","Listings are editorial references, not endorsements or guarantees. Third-party services operate independently. We may restrict access, remove listings or suspend accounts to protect users, rights holders and the service.","These draft terms are not legal advice and must be reviewed for the jurisdictions in which NOIR operates before launch."]},
+  dmca:{title:"Rights, consent & takedowns.",body:["NOIR's initial model is official outbound links and curated descriptions, not hosting third-party videos or images. We do not accept leaked, pirated, stolen or non-consensual intimate material.","Rights holders and affected individuals should be able to report a listing or link with the URL, a description of the concern and a safe contact method. Reports should be reviewed promptly; disputed listings should be unpublished while credible rights or consent concerns are investigated.","A formal takedown contact, response timeline and repeat-infringer process must be configured before public launch."]},
+  "affiliate-disclosure":{title:"Affiliate disclosure.",body:["Some NOIR outbound links may be affiliate links. If you follow one and make a purchase or sign up, NOIR may earn a commission at no additional cost to you.","Affiliate relationships do not determine whether a listing is published. Listings must meet NOIR's editorial, safety and rights review standards."]},
+  contact:{title:"Contact NOIR.",body:["For safety, rights, privacy or account issues, a monitored contact address and formal reporting workflow must be configured before public launch.","Do not send intimate images or sensitive identity documents by email."]}
+};
+function LegalPage({page}:{page:string}){const content=legalCopy[page]??{title:"NOIR",body:["This page is being prepared."]};return <main className="shell legal-page"><Eyebrow>NOIR / INFORMATION</Eyebrow><h1>{content.title}</h1>{content.body.map((p,i)=><p key={i}>{p}</p>)}<Link to="/explore" className="button button-outline">Explore NOIR <ArrowRight size={16}/></Link></main>;}
+function NotFound(){return <main className="simple-page shell"><Eyebrow>404 / NOT FOUND</Eyebrow><h1>This page is elsewhere.</h1><Link to="/" className="button button-gold">Back to NOIR <ArrowRight size={16}/></Link></main>;}
+function AppRoutes(){return <><Header/><Routes><Route path="/" element={<HomePage/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/listing/:slug" element={<ListingPage/>}/><Route path="/login" element={<AuthPage mode="login"/>}/><Route path="/register" element={<AuthPage mode="register"/>}/><Route path="/dashboard" element={<Protected><Dashboard/></Protected>}/><Route path="/admin" element={<Protected admin><AdminPage/></Protected>}/><Route path="/communities" element={<LegalPage page="guidelines"/>}/><Route path="/creators" element={<ExplorePage/>}/><Route path="/about" element={<LegalPage page="about"/>}/><Route path="/guidelines" element={<LegalPage page="guidelines"/>}/><Route path="/privacy" element={<LegalPage page="privacy"/>}/><Route path="/terms" element={<LegalPage page="terms"/>}/><Route path="/dmca" element={<LegalPage page="dmca"/>}/><Route path="/affiliate-disclosure" element={<LegalPage page="affiliate-disclosure"/>}/><Route path="/contact" element={<LegalPage page="contact"/>}/><Route path="*" element={<NotFound/>}/></Routes></>;}
+export default function App(){return <AuthProvider><AppRoutes/></AuthProvider>;}
