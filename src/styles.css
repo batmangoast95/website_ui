@@ -66,3 +66,28 @@
 .community-detail{padding-top:90px;padding-bottom:110px;min-height:75vh}.community-detail>h1{font:600 clamp(48px,7vw,78px)/1.02 Manrope,sans-serif;letter-spacing:-.065em;margin:22px 0 12px}.community-description{font-size:13px;color:#a29da0;line-height:1.8;max-width:650px}.community-detail-actions{margin:25px 0 35px}.discussion-compose{max-width:760px;padding:26px;border:1px solid var(--line);background:#121215;margin-top:45px}.discussion-compose h2{font:600 22px Manrope;margin:14px 0}.discussion-compose form{display:grid;gap:12px}.discussion-compose input,.discussion-compose textarea{width:100%;padding:13px 14px;background:#0d0d10;border:1px solid #343138;color:#f5f3f0;font:inherit;font-size:12px;outline:none}.discussion-compose input:focus,.discussion-compose textarea:focus{border-color:var(--gold)}.discussion-compose textarea{resize:vertical}.discussion-compose .button{justify-self:start}.discussion-feed{max-width:850px;margin-top:60px}.discussion-card{padding:22px 4px;border-bottom:1px solid var(--line)}.discussion-byline{font-size:8px;letter-spacing:.14em;color:var(--gold)}.discussion-card h3{font:600 18px Manrope;margin:10px 0}.discussion-card p{font-size:12px;color:#a29da0;line-height:1.8;white-space:pre-wrap;margin:0}@media(max-width:620px){.community-detail{padding-top:60px;padding-bottom:75px}.discussion-compose{padding:20px 16px}.community-card-actions{align-items:flex-start;flex-direction:column}}
 
 .comment-list{margin-top:16px;border-top:1px solid #29262d}.comment-item{padding:12px 0 4px 14px;border-bottom:1px solid #242228}.comment-item span{font-size:7px;letter-spacing:.13em;color:#b18c5d}.comment-item p{font-size:10px;line-height:1.7;color:#aaa2a7;margin:6px 0}.comment-form{display:flex;gap:8px;margin-top:13px}.comment-form input{flex:1;min-width:0;background:#0d0d10;border:1px solid #343138;color:#f5f3f0;padding:10px 12px;font-size:10px}.comment-form .button{padding:9px 12px;font-size:8px}
+
+
+/* Discovery paths and community overview */
+.purpose-section{padding:12px 0 82px}
+.purpose-heading h2{font:600 34px Manrope,sans-serif;letter-spacing:-.055em;margin:13px 0}
+.purpose-heading>p,.community-preview .section-title p{color:#aaa4a5;font-size:14px;line-height:1.6;margin:0}
+.purpose-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+.purpose-card{border:1px solid #343036;background:#151417;padding:26px;display:flex;align-items:flex-start;gap:18px;color:var(--gold);transition:border-color .2s,background .2s}
+.purpose-card:hover,.purpose-card:focus-visible{border-color:var(--gold);background:#1c191b}
+.purpose-card h3{font:600 19px Manrope,sans-serif;color:#f5f3f0;margin:0 0 9px}
+.purpose-card p{font-size:13px;line-height:1.6;color:#aaa4a5;min-height:42px;margin:0 0 20px}
+.purpose-card span,.community-row-action{font-size:12px;color:var(--cream)}
+.community-preview{padding:0 0 65px}
+.community-preview .section-title p{margin-top:10px}
+.community-list{border-top:1px solid var(--line)}
+.community-row{display:flex;gap:18px;align-items:center;border-bottom:1px solid var(--line);padding:20px 4px}
+.community-row:hover .community-row-action{color:var(--gold)}
+.community-row-icon{width:48px;height:48px;display:grid;place-items:center;border:1px solid #4b3d33;color:var(--gold);flex:none}
+.community-row-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:6px}
+.community-row-copy strong,.community-empty strong{font-size:15px;color:#f5f3f0}
+.community-row-copy>span,.community-empty p{color:#aaa4a5;font-size:13px;line-height:1.5;margin:0}
+.community-row-action{display:flex;align-items:center;gap:9px;white-space:nowrap}
+.community-empty{border:1px solid var(--line);padding:24px;display:flex;gap:18px;align-items:center;color:var(--gold)}
+.community-empty>div{flex:1}.community-empty p{margin-top:6px}
+@media(max-width:620px){.purpose-section{padding-bottom:55px}.purpose-grid{grid-template-columns:1fr;gap:10px}.purpose-card{padding:20px}.purpose-card p{min-height:0;margin-bottom:12px}.community-preview{padding-bottom:40px}.community-preview .section-title{display:block}.community-preview .section-title .text-link{padding-top:16px}.community-row-action{font-size:0}.community-empty{flex-wrap:wrap}.community-empty .text-link{width:100%}}
