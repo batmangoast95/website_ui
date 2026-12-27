@@ -10,7 +10,8 @@ NOIR is a premium, editorial-style adult discovery and community platform. It us
 - Live public directory reading published listings from PostgreSQL
 - Listing detail pages with official/affiliate outbound links and click records
 - Authenticated listing reports for rights, consent, safety and broken-link concerns
-- Community directory with join/leave membership actions and member-only discussion posting/replies
+- Forum-first homepage and board directory with join/leave membership actions and member-only discussion posting/replies
+- Admin forum board drafts and publish/unpublish controls
 - Admin-only listing draft creation, review queue, publish and archive actions
 - Draft policy pages for privacy, terms, guidelines, affiliate disclosure and takedowns
 - GitHub Actions typecheck/build workflow
@@ -21,6 +22,9 @@ Never put a service-role/secret key in a Vite environment variable or frontend c
 In Supabase Dashboard → SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql` first, then, in order, `supabase/migrations/0002_security_hardening.sql`, `supabase/migrations/0003_ai_readiness.sql`, `supabase/migrations/0004_full_text_search.sql` `supabase/migrations/0005_member_integrity.sql`, and `supabase/migrations/0006_atomic_listing_drafts.sql`.
 
 The migrations are a development baseline, not a production security audit. Test all RLS policies as anonymous, member, moderator and admin users before launch. Configure Supabase Auth email confirmation, allowed redirect URLs (including the local and production `/reset-password` URLs), password policy and abuse protections.
+
+## Create forum boards
+Sign in as an admin, open the publishing studio and use Forum boards to create a draft board and publish it. The homepage lists published boards. Recent discussion titles are visible only to signed-in members of the relevant communities. The visual-only preview has no database and therefore displays an empty state.
 
 ## First admin account
 After creating your own account, find its UUID in Supabase Authentication → Users. In the SQL Editor, assign the admin role to that exact UUID:
