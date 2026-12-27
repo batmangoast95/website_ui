@@ -2,6 +2,9 @@ name: Encrypted database export
 # Manual only until credentials, storage policy, and a restore drill are configured.
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/encrypted-db-export.yml
 permissions:
   contents: read
 jobs:
@@ -41,8 +44,14 @@ jobs:
                   problems.append("Encode special characters in the password before inserting it in the URI.")
               if not parsed.hostname or parsed.port is None or not parsed.path:
                   problems.append("Copy the full host, port, and database name from Supabase.")
-          except ValueError:
-              problems.append("The connection URI has an invalid host, port, or bracket.")
+          except ValueError as error:
+              message = str(error)
+              if "IPv6" in message or "bracket" in message:
+                  problems.append("The URI has invalid square brackets. Replace the entire [YOUR-PASSWORD] placeholder, including brackets; encode any brackets in the password.")
+              elif "Port" in message or "port" in message:
+                  problems.append("The URI has an invalid port. Copy the session-pooler URI again, keeping the numeric port and database name.")
+              else:
+                  problems.append("The URI contains an invalid host or delimiter. Copy the full URI again from Supabase.")
           if problems:
               for problem in problems:
                   print("::error::" + problem)
