@@ -1,6 +1,9 @@
 name: Verify encrypted backup in an isolated database
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/restore-verification.yml
 permissions:
   contents: read
   actions: read
@@ -59,8 +62,11 @@ jobs:
             elif grep -qi 'duplicate key' restore.log; then echo "::error::Restore failed due to a duplicate database record.";
             elif grep -qi 'does not exist' restore.log; then echo "::error::Restore failed because a database object is missing.";
             else echo "::error::Restore failed; private database details were withheld."; fi
-            code=$(grep -Eio '(error):[[:space:]]*[0-9A-Z]{5}([^A-Za-z0-9]|$)' restore.log | head -1 | grep -Eo '[0-9A-Z]{5}' | head -1 || true)
-            [[ -z "$code" ]] || echo "Database error code: $code"
+            code=$(python3 -c 'import re; s=open("restore.log").read(); m=re.search(r"(?i:error):\\s*([0-9A-Z]{5})(?:\\s|$)",s); print(m.group(1) if m else "")')
+            [[ -z "$code" ]] || echo "Database SQLSTATE: $code"
+            for part in privileges roles schema data; do
+              if grep -q "restore-$part.sql:" restore.log; then echo "Restore failed while processing $part."; break; fi
+            done
             exit 1
           fi
           result=$(docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres -Atc "
