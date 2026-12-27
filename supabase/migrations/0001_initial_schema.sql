@@ -293,15 +293,28 @@ create policy "listing tags public read" on public.listing_tags for select using
 );
 create policy "listing tags admin manage" on public.listing_tags for all using (public.has_role('admin')) with check (public.has_role('admin'));
 create policy "discussions member read" on public.discussions for select using (
-  not is_hidden and exists (select 1 from public.community_members cm where cm.community_id = community_id and cm.user_id = auth.uid())
+  not is_hidden and exists (select 1 from public.community_members cm where cm.community_id = discussions.community_id and cm.user_id = auth.uid())
   or public.has_role('moderator')
 );
 create policy "discussions members create" on public.discussions for insert with check (
   author_id = auth.uid() and exists (select 1 from public.community_members cm where cm.community_id = community_id and cm.user_id = auth.uid())
 );
 create policy "discussions author or mod update" on public.discussions for update using (author_id = auth.uid() or public.has_role('moderator')) with check (author_id = auth.uid() or public.has_role('moderator'));
-create policy "comments community members read" on public.comments for select using (not is_hidden);
-create policy "comments authenticated create" on public.comments for insert with check (author_id = auth.uid());
+create policy "comments community members read" on public.comments for select using (
+  not is_hidden and exists (
+    select 1 from public.discussions d
+    join public.community_members cm on cm.community_id = d.community_id
+    where d.id = discussion_id and cm.user_id = auth.uid() and not d.is_hidden
+  )
+  or public.has_role('moderator')
+);
+create policy "comments authenticated create" on public.comments for insert with check (
+  author_id = auth.uid() and exists (
+    select 1 from public.discussions d
+    join public.community_members cm on cm.community_id = d.community_id
+    where d.id = discussion_id and cm.user_id = auth.uid() and not d.is_hidden
+  )
+);
 create policy "comments author or mod update" on public.comments for update using (author_id = auth.uid() or public.has_role('moderator')) with check (author_id = auth.uid() or public.has_role('moderator'));
 create policy "bookmarks owner all" on public.bookmarks for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "follows owner all" on public.follows for all using (follower_id = auth.uid()) with check (follower_id = auth.uid());
