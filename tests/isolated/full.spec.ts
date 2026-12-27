@@ -80,6 +80,7 @@ test("local account, publishing, community and moderation flows", async ({ brows
   await listingForm.getByLabel("Listing title").fill("Test discovery");
   await listingForm.getByLabel("Description").fill("A local-only discovery.");
   await listingForm.getByLabel("Official destination URL").fill("https://example.com/");
+  await listingForm.getByRole("button", { name: "Refresh boards and creators" }).click();
   await listingForm.getByLabel("Community board (optional)").selectOption({ label: "Test board" });
   await listingForm.getByRole("button", { name: "Create draft", exact: true }).click();
   await expect(listingForm.getByText(/Draft created/)).toBeVisible();
@@ -110,7 +111,7 @@ test("local account, publishing, community and moderation flows", async ({ brows
   await member.getByLabel("Your reply").fill("A local-only reply.");
   await member.getByRole("button", { name: "Post reply" }).click();
   await expect(member.getByText("A local-only reply.")).toBeVisible();
-  await member.locator(".discussion-card").last().getByRole("button", { name: "Report", exact: true }).click();
+  await member.locator(".discussion-card").filter({ hasText: "A local-only reply." }).getByRole("button", { name: "Report", exact: true }).click();
   await member.getByRole("button", { name: "Submit report" }).click();
   await expect(member.getByText("Report received for review.")).toBeVisible();
 
