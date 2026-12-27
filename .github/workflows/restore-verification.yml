@@ -1,0 +1,73 @@
+name: Verify encrypted backup in an isolated database
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/restore-verification.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.98.2
+      - name: Download encrypted backup
+        uses: actions/download-artifact@v4
+        with:
+          name: noir-encrypted-database-52138987545
+          run-id: 52138987545
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/encrypted-restore-input
+      - name: Restore privately in a network-isolated local database
+        env:
+          NOIR_BACKUP_PASSPHRASE: ${{ secrets.NOIR_BACKUP_PASSPHRASE }}
+          NOIR_ENCRYPTED_FILE: ${{ runner.temp }}/encrypted-restore-input/noir-database.tar.gpg
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work_dir=$(mktemp -d)
+          cleanup() {
+            cd "$work_dir" 2>/dev/null && supabase stop --no-backup >/dev/null 2>&1 || true
+            rm -rf "$work_dir" "${RUNNER_TEMP}/encrypted-restore-input"
+          }
+          trap cleanup EXIT
+          test -s "$NOIR_ENCRYPTED_FILE"
+          gpg --batch --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 --decrypt "$NOIR_ENCRYPTED_FILE" 3<<<"$NOIR_BACKUP_PASSPHRASE" 2>/dev/null | tar -xf - -C "$work_dir"
+          cd "$work_dir"
+          supabase init >/dev/null
+          supabase start >/dev/null
+          mapfile -t db_containers < <(docker ps --filter 'name=supabase_db_' --format '{{.ID}}')
+          [[ ${#db_containers[@]} -eq 1 ]] || { echo "::error::Expected one disposable database"; exit 1; }
+          db_container="${db_containers[0]}"
+          [[ "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$db_container")" != "host" ]] || { echo "::error::Refusing host-networked database"; exit 1; }
+          mapfile -t networks < <(docker inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' "$db_container" | sed '/^$/d')
+          for network in "${networks[@]}"; do docker network disconnect -f "$network" "$db_container"; done
+          [[ -z "$(docker inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$db_container")" ]] || { echo "::error::Database remains network connected"; exit 1; }
+          cat > privileges.sql <<'SQL'
+          alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, service_role;
+          alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated, service_role;
+          alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated, service_role;
+          SQL
+          for name in privileges roles schema data; do docker cp "$name.sql" "$db_container:/tmp/restore-$name.sql"; done
+          if ! docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres --single-transaction --set ON_ERROR_STOP=1 \
+            --file /tmp/restore-privileges.sql --file /tmp/restore-roles.sql --file /tmp/restore-schema.sql \
+            --command 'SET session_replication_role = replica' --file /tmp/restore-data.sql > restore.log 2>&1; then
+            if grep -qi 'permission denied' restore.log; then echo "::error::Restore failed due to a database permission.";
+            elif grep -qi 'duplicate key' restore.log; then echo "::error::Restore failed due to a duplicate database record.";
+            elif grep -qi 'does not exist' restore.log; then echo "::error::Restore failed because a database object is missing.";
+            else echo "::error::Restore failed; private database details were withheld."; fi
+            exit 1
+          fi
+          result=$(docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres -Atc "
+            select
+              exists(select 1 from auth.users where id = '0370a565-a9d0-4b46-832b-c1bc5ab5619c')
+              and exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='listings' and c.relrowsecurity)
+              and exists(select 1 from pg_policies where schemaname='public' and tablename='listings');")
+          [[ "$result" == t ]] || { echo "::error::Restored account, listings table, or RLS policy check failed."; exit 1; }
+          echo "Restored account, listings table and RLS policy checks passed in the disconnected database."
