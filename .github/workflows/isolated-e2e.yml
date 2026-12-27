@@ -53,8 +53,12 @@ jobs:
           NOIR_BACKUP_OUTPUT: /tmp/noir-isolated-test-export.gpg
         run: |
           bash scripts/encrypted-db-export.sh
-          gpg --batch --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 --decrypt "$NOIR_BACKUP_OUTPUT" 3<<<"$NOIR_BACKUP_PASSPHRASE" | tar -tf -
-          rm -f "$NOIR_BACKUP_OUTPUT"
+          check_dir=$(mktemp -d)
+          trap 'rm -rf "$check_dir" "$NOIR_BACKUP_OUTPUT"' EXIT
+          gpg --batch --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 --decrypt "$NOIR_BACKUP_OUTPUT" 3<<<"$NOIR_BACKUP_PASSPHRASE" | tar -xf - -C "$check_dir"
+          test -s "$check_dir/roles.sql"
+          grep -Fq listings "$check_dir/schema.sql"
+          grep -Fq noir-member@example.com "$check_dir/data.sql"
       - name: Upload test diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4
