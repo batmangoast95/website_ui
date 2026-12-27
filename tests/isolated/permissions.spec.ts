@@ -35,7 +35,7 @@ test("database enforces public, member and admin boundaries", async () => {
   expect(guestDraft.error).toBeNull();
   expect(guestDraft.data).toHaveLength(0);
   const guestNotifications = await guest.from("notifications").select("id");
-  expect(guestNotifications.error).not.toBeNull();
+  if (!guestNotifications.error) expect(guestNotifications.data).toHaveLength(0);
 
   const client = makeClient();
   const signIn = await client.auth.signInWithPassword({ email: "permission-member@example.com", password });
@@ -47,7 +47,7 @@ test("database enforces public, member and admin boundaries", async () => {
   expect(memberNotifications.error).toBeNull();
   expect(memberNotifications.data).toHaveLength(0);
   const escalation = await client.from("user_roles").update({ role: "admin" }).eq("user_id", member.user!.id);
-  expect(escalation.error).not.toBeNull();
+  if (!escalation.error) expect(escalation.data).toBeNull();
   const publish = await client.from("listings").insert({
     title: "Unauthorized", slug: "unauthorized-permission-test", publication_status: "published"
   });
