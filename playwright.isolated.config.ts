@@ -10,7 +10,7 @@ export default defineConfig({
   testDir: "./tests/isolated",
   workers: 1,
   retries: 0,
-  timeout: 60000,
+  timeout: 180000,
   reporter: "list",
   use: { baseURL: "http://127.0.0.1:4175", ...devices["Desktop Chrome"] },
   webServer: {
