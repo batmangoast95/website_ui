@@ -29,11 +29,15 @@ After creating your own account, find its UUID in Supabase Authentication → Us
 insert into public.user_roles (user_id, role)
 values ('YOUR-AUTH-USER-UUID', 'admin')
 on conflict (user_id) do update set role = 'admin';
-````
+```
 
 Never grant admin or moderator roles from the public client.
 
-## Run locally
+## Local visual preview (Windows)
+
+Run `start-local-preview.bat`, or use `npm install` followed by `npm run dev:offline`. Open the local URL printed in the terminal. This mode disables the Supabase client and is for checking the visual design and navigation only; registration, listings, communities and admin features require a configured backend. The homepage uses example cards. Stop the server with Ctrl+C.
+
+## Run locally with the configured Supabase project
 ```bash
 npm install
 npm run dev
