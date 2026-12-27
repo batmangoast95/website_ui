@@ -18,7 +18,7 @@ NOIR is a premium, editorial-style adult discovery and community platform. It us
 ## Supabase setup
 The current NOIR Supabase project URL and publishable key are preconfigured in `src/lib/supabase.ts`; no local environment file is needed for this project. Optional `.env.local` values can override them for another environment.
 Never put a service-role/secret key in a Vite environment variable or frontend code.
-In Supabase Dashboard → SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql` first, then, in order, `supabase/migrations/0002_security_hardening.sql`, `supabase/migrations/0003_ai_readiness.sql` and `supabase/migrations/0004_full_text_search.sql`.
+In Supabase Dashboard → SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql` first, then, in order, `supabase/migrations/0002_security_hardening.sql`, `supabase/migrations/0003_ai_readiness.sql` `supabase/migrations/0004_full_text_search.sql` and `supabase/migrations/0005_member_integrity.sql`.
 
 The migrations are a development baseline, not a production security audit. Test all RLS policies as anonymous, member, moderator and admin users before launch. Configure Supabase Auth email confirmation, allowed redirect URLs, password policy and abuse protections.
 
@@ -29,7 +29,7 @@ After creating your own account, find its UUID in Supabase Authentication → Us
 insert into public.user_roles (user_id, role)
 values ('YOUR-AUTH-USER-UUID', 'admin')
 on conflict (user_id) do update set role = 'admin';
-```
+````
 
 Never grant admin or moderator roles from the public client.
 
@@ -37,13 +37,13 @@ Never grant admin or moderator roles from the public client.
 ```bash
 npm install
 npm run dev
-``
+```
 
 ## Build checks
 ```bash
 npm run typecheck
 npm run build
-``
+```
 
 ## Important launch requirements
 - The 18+ notice is a self-declaration, not robust age verification. Select and implement age assurance that meets the laws and platform obligations for each launch market.
