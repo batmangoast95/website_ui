@@ -27,6 +27,9 @@ For the current local development project, the Auth site URL is `http://localhos
 
 The migrations are a development baseline, not a production security audit. Test all RLS policies as anonymous, member, moderator and admin users before launch. Configure Supabase Auth email confirmation, allowed redirect URLs (including the local and production `/reset-password` URLs), password policy and abuse protections.
 
+## Optional Turnstile bot protection
+The sign-in, registration and reset-request forms can use Cloudflare Turnstile. Create a real widget for the intended hostname, set the public `VITE_TURNSTILE_SITE_KEY` in `.env.local` or the hosting environment, and restart or rebuild the app. The secret key belongs only in Supabase Authentication → Attack Protection, never in Vite, the repository, or browser code. Test the matching frontend and Supabase settings together in a separate environment before enabling the protection in the connected project: enabling only one side can block sign-in, signup and recovery. Test keys are for disposable environments only and provide no real protection. Run `npx playwright test --config=playwright.captcha.config.ts` for mocked token-flow tests; this does not validate a real provider challenge.
+
 ## Create forum boards
 Sign in as an admin, open the publishing studio and use Forum boards to create a draft board and publish it. The homepage lists published boards. Recent discussion titles are visible only to signed-in members of the relevant communities. The visual-only preview has no database and therefore displays an empty state.
 
