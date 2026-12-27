@@ -6,21 +6,21 @@ NOIR is a premium, editorial-style adult discovery and community platform. It us
 - Responsive dark editorial homepage and global 18+ self-attestation notice
 - Supabase client scaffold using the public publishable key
 - Email/password registration, sign-in, password recovery, session persistence and sign-out
-- Member dashboard with saved discoveries
+- Member dashboard with saved discoveries, profile editing, activity and reply notifications
 - Live public directory reading published listings from PostgreSQL
 - Listing detail pages with official/affiliate outbound links and click records
 - Authenticated listing reports for rights, consent, safety and broken-link concerns
 - Forum-first homepage, searchable and sortable board topic lists, member-only discussion pages and replies
-- Discussion and reply reports with admin hide-content action
+- Discussion and reply reports with admin hide/restore actions
 - Admin forum board drafts and publish/unpublish controls
-- Admin-only listing draft creation, review queue, publish and archive actions
+- Admin-only listing draft creation, optional board association, review queue, publish and archive actions
 - Draft policy pages for privacy, terms, guidelines, affiliate disclosure and takedowns
 - GitHub Actions typecheck/build workflow
 
 ## Supabase setup
 The current NOIR Supabase project URL and publishable key are preconfigured in `src/lib/supabase.ts`; no local environment file is needed for this project. Optional `.env.local` values can override them for another environment.
 Never put a service-role/secret key in a Vite environment variable or frontend code.
-In Supabase Dashboard → SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql` first, then, in order, `supabase/migrations/0002_security_hardening.sql`, `supabase/migrations/0003_ai_readiness.sql`, `supabase/migrations/0004_full_text_search.sql` `supabase/migrations/0005_member_integrity.sql`, and `supabase/migrations/0006_atomic_listing_drafts.sql`.
+For a new development database, apply every SQL file in `supabase/migrations/` in numeric order. Existing databases should apply only migrations not already recorded. Configure Supabase Auth redirect URLs for the local and production `/reset-password` paths.
 
 The migrations are a development baseline, not a production security audit. Test all RLS policies as anonymous, member, moderator and admin users before launch. Configure Supabase Auth email confirmation, allowed redirect URLs (including the local and production `/reset-password` URLs), password policy and abuse protections.
 
