@@ -82,16 +82,40 @@ function ListingCard({ item, index, saved, onSave }: { item: Listing | typeof de
 }
 function HomePage() {
   const [query, setQuery] = useState("");
+  const [communities, setCommunities] = useState<{id:string;name:string;slug:string;description:string}[]>([]);
+  const [communityStatus, setCommunityStatus] = useState<"loading" | "ready" | "error">(supabase ? "loading" : "ready");
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      if (!supabase) return;
+      const {data, error} = await supabase.from("communities").select("id,name,slug,description").eq("is_published", true).order("created_at", {ascending:false}).limit(4);
+      if (active) { setCommunities(data ?? []); setCommunityStatus(error ? "error" : "ready"); }
+    };
+    void load();
+    return () => { active = false; };
+  }, []);
   return <><main>
-    <section className="hero shell"><div className="hero-copy"><Eyebrow>AN INDEPENDENT DISCOVERY COMMUNITY</Eyebrow><h1>Find your<br/><em>next</em> something.</h1><p className="hero-description">A more considered way to discover communities, creators and destinations worth your time.</p>
+    <section className="hero shell"><div className="hero-copy"><Eyebrow>ADULT DISCOVERY · CURATED COMMUNITY</Eyebrow><h1>Discover.<br/><em>Connect.</em> Explore.</h1><p className="hero-description">Find curated adult creators and official destinations, then join conversations in communities built around shared interests.</p>
       <div className="hero-actions"><Link to="/explore" className="button button-gold">Start exploring <ArrowRight size={17}/></Link><Link to="/communities" className="quiet-link">Explore communities <ArrowUpRight size={16}/></Link></div>
       <div className="hero-proof"><span className="proof-icon"><ShieldCheck size={15}/></span><span>Curated links. Independent voices. Clear choices.</span></div></div>
       <div className="hero-visual" aria-label="Abstract NOIR editorial artwork"><div className="hero-visual-top"><span>VOL. 01 — THE DISCOVERY ISSUE</span><span>EST. 2026</span></div><div className="hero-sculpture"><div className="sculpture-ring ring-a"/><div className="sculpture-ring ring-b"/><div className="sculpture-core">N</div><div className="sculpture-glow"/></div><div className="hero-visual-bottom"><span>BEYOND THE ORDINARY</span><span>01 / 04</span></div></div>
     </section>
     <section className="search-section shell"><div className="search-label"><Eyebrow>THE DISCOVERY DESK</Eyebrow><span>What are you looking for?</span></div><form className="discovery-search" onSubmit={e => { e.preventDefault(); window.location.href = `/explore?q=${encodeURIComponent(query)}`; }}><Search size={20}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search creators, communities and more..." aria-label="Search NOIR"/><button className="button button-gold" type="submit">Search <ArrowRight size={16}/></button></form><div className="popular-searches"><span>POPULAR:</span><Link to="/explore">Independent creators</Link><Link to="/communities">Communities</Link><Link to="/explore">New discoveries</Link></div></section>
-    <section className="content-section shell"><div className="section-title"><div><Eyebrow>A GOOD PLACE TO BEGIN</Eyebrow><h2>The NOIR selection</h2></div><Link to="/explore" className="text-link">View all discoveries <ArrowRight size={16}/></Link></div><div className="feature-grid">{demoCards.map((item,i)=><ListingCard key={item.title} item={item} index={i}/>)}</div></section>
+    <section className="shell purpose-section" aria-label="Ways to explore NOIR">
+      <div className="purpose-heading"><Eyebrow>START EXPLORING</Eyebrow><h2>Find your way in.</h2><p>Browse public previews. Register to join communities and save discoveries.</p></div>
+      <div className="purpose-grid">
+        <Link className="purpose-card" to="/communities"><Users size={23}/><div><h3>Communities</h3><p>Discover spaces and join member discussions.</p><span>Browse communities →</span></div></Link>
+        <Link className="purpose-card" to="/explore"><Compass size={23}/><div><h3>Discoveries</h3><p>Explore curated listings with official destinations.</p><span>Explore listings →</span></div></Link>
+        <Link className="purpose-card" to="/creators"><ShieldCheck size={23}/><div><h3>Creators</h3><p>Find creator profiles and their official links.</p><span>Discover creators →</span></div></Link>
+      </div>
+    </section>
+    <section className="shell community-preview">
+      <div className="section-title"><div><Eyebrow>COMMUNITY SPACES</Eyebrow><h2>Find a conversation.</h2><p>Explore available spaces. Membership unlocks discussions and replies.</p></div><Link to="/communities" className="text-link">View communities <ArrowRight size={16}/></Link></div>
+      {communityStatus === "loading" ? <p className="muted-copy">Loading communities…</p> : communityStatus === "error" ? <p className="muted-copy">Communities could not be loaded. Try again from the communities page.</p> : communities.length ? <div className="community-list">{communities.map(community => <Link className="community-row" key={community.id} to={`/community/${community.slug}`}><span className="community-row-icon"><Users size={20}/></span><span className="community-row-copy"><strong>{community.name}</strong><span>{community.description || "Explore this community."}</span></span><span className="community-row-action">View space <ArrowRight size={16}/></span></Link>)}</div> : <div className="community-empty"><Users size={24}/><div><strong>Community spaces are being prepared.</strong><p>Published spaces will appear here when they are available.</p></div><Link className="text-link" to="/communities">Explore communities <ArrowRight size={16}/></Link></div>}
+    </section>
+    <section className="content-section shell"><div className="section-title"><div><Eyebrow>ILLUSTRATIVE COLLECTIONS</Eyebrow><h2>The NOIR selection</h2></div><Link to="/explore" className="text-link">View all discoveries <ArrowRight size={16}/></Link></div><div className="feature-grid">{demoCards.map((item,i)=><ListingCard key={item.title} item={item} index={i}/>)}</div></section>
     <section className="manifesto-band"><div className="shell manifesto-inner"><Eyebrow>LESS SCROLLING. MORE DISCOVERING.</Eyebrow><p>Good things are out there.<br/><em>Let's find them.</em></p><Link to="/about" className="text-link">The NOIR point of view <ArrowRight size={16}/></Link></div></section>
-    <section className="content-section shell trending-section"><div className="section-title"><div><Eyebrow>BUILT AROUND GOOD DISCOVERY</Eyebrow><h2>Explore with intention</h2></div><Link to="/explore" className="text-link">Explore everything <ArrowRight size={16}/></Link></div><div className="trending-grid">{demoCards.map((item,i)=><ListingCard key={item.title} item={{...item,title:["The Velvet Room","Studio Afterdark","The Discovery Index"][i]}} index={i+3}/>)}</div></section>
+    <section className="content-section shell trending-section"><div className="section-title"><div><Eyebrow>EXAMPLE DISCOVERIES</Eyebrow><h2>Explore with intention</h2></div><Link to="/explore" className="text-link">Explore everything <ArrowRight size={16}/></Link></div><div className="trending-grid">{demoCards.map((item,i)=><ListingCard key={item.title} item={{...item,title:["The Velvet Room","Studio Afterdark","The Discovery Index"][i]}} index={i+3}/>)}</div></section>
     <section className="community-cta shell"><div className="cta-symbol"><Users size={27}/></div><div><Eyebrow>YOUR PEOPLE ARE OUT THERE</Eyebrow><h2>Discovery is better<br/>when it's shared.</h2><p>Join the conversation, save what you love and build your own corner of NOIR.</p></div><Link to="/register" className="button button-outline">Become a member <ArrowRight size={17}/></Link></section>
   </main></>;
 }
