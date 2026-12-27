@@ -61,6 +61,8 @@ test("local account, publishing, community and moderation flows", async ({ brows
   await member.goto(confirmation);
   await member.goto("/login");
   await login(member, memberEmail);
+  await member.goto("/admin");
+  await expect(member).toHaveURL(/\/dashboard$/);
 
   const adminContext = await browser.newContext();
   const adminPage = await adminContext.newPage();
@@ -95,6 +97,16 @@ test("local account, publishing, community and moderation flows", async ({ brows
   await member.getByLabel("Message", { exact: true }).fill("A local-only discussion.");
   await member.getByRole("button", { name: "Post discussion" }).click();
   await member.getByRole("link", { name: /Test topic/ }).click();
+  const topicUrl = member.url();
+  await adminPage.goto("/community/test-board");
+  await adminPage.getByRole("button", { name: "Join to participate" }).click();
+  await adminPage.getByRole("link", { name: /Test topic/ }).click();
+  await adminPage.getByLabel("Your reply").fill("A reply from the test administrator.");
+  await adminPage.getByRole("button", { name: "Post reply" }).click();
+  await expect(adminPage.getByText("A reply from the test administrator.")).toBeVisible();
+  await member.goto("/notifications");
+  await expect(member.getByText("New reply to your topic")).toBeVisible();
+  await member.goto(topicUrl);
   await member.getByLabel("Your reply").fill("A local-only reply.");
   await member.getByRole("button", { name: "Post reply" }).click();
   await expect(member.getByText("A local-only reply.")).toBeVisible();
@@ -102,7 +114,7 @@ test("local account, publishing, community and moderation flows", async ({ brows
   await member.getByRole("button", { name: "Submit report" }).click();
   await expect(member.getByText("Report received for review.")).toBeVisible();
 
-  await adminPage.reload();
+  await adminPage.goto("/admin");
   const reports = adminPage.locator("section").filter({ has: adminPage.getByRole("heading", { name: "Recent reports" }) });
   await expect(reports.getByText("Safety or consent concern")).toBeVisible();
   await reports.getByRole("button", { name: "Hide content" }).first().click();
