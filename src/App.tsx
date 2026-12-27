@@ -72,7 +72,7 @@ function AgeNotice() {
   return <div className="age-notice"><div><span className="age-mark">18+</span><div><strong>Adults only</strong><p>NOIR is intended for adults aged 18 and over. Continuing confirms that you meet the minimum age required where you live. This self-declaration is not formal age verification.</p></div></div><button onClick={() => { sessionStorage.setItem("noir-age-confirmed", "yes"); setAccepted(true); }} className="button button-gold">I am 18 or older <Check size={16}/></button></div>;
 }
 function ListingCard({ item, index, saved, onSave }: { item: Listing | typeof demoCards[number]; index: number; saved?: boolean; onSave?: () => void }) {
-  const title = item.title; const category = "category" in item && item.category && typeof item.category === "object" ? item.category.name : ("category" in item ? item.category : "Discovery");
+  const title = item.title; const category = "category" in item && item.category && typeof item.category === "object" ? item.category.name : ("category" in item && typeof item.category === "string" ? item.category : "Discovery");
   const description = item.description; const tone = palettes[index % palettes.length];
   const slug = "slug" in item ? item.slug : "preview";
   return <article className="listing-card"><div className={`card-art art-${tone}`}>
