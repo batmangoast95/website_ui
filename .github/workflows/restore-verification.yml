@@ -1,6 +1,11 @@
 name: Verify encrypted backup in an isolated database
 on:
   workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: GitHub Actions run ID containing the encrypted database artifact
+        required: true
+        type: string
 permissions:
   contents: read
   actions: read
@@ -16,8 +21,8 @@ jobs:
       - name: Download encrypted backup
         uses: actions/download-artifact@v4
         with:
-          name: noir-encrypted-database-52138987545
-          run-id: 52138987545
+          name: noir-encrypted-database-${{ inputs.backup_run_id }}
+          run-id: ${{ inputs.backup_run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/encrypted-restore-input
       - name: Restore privately in a network-isolated local database
