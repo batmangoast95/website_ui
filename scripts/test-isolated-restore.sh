@@ -12,10 +12,25 @@ supabase stop --no-backup
 cd "$work_dir"
 supabase init
 supabase start
-psql --dbname "$NOIR_DB_URL" --single-transaction --set ON_ERROR_STOP=1 \
-  --command "alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, service_role; alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated, service_role; alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated, service_role;" \
-  --file roles.sql --file schema.sql \
-  --command 'SET session_replication_role = replica' --file data.sql > restore.log 2>&1 || { echo "Synthetic restore failed"; tail -20 restore.log; exit 1; }
-test "$(psql "$NOIR_DB_URL" -Atc "select count(*) from auth.users where email = 'noir-member@example.com'")" = 1
-test "$(psql "$NOIR_DB_URL" -Atc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'listings'")" = 1
+# Disconnect the database container before importing any data. Use only Docker's local socket afterward.
+mapfile -t db_containers < <(docker ps --filter 'name=supabase_db_' --format '{{.ID}}')
+[[ ${#db_containers[@]} -eq 1 ]] || { echo "Expected one local database container"; exit 1; }
+db_container="${db_containers[0]}"
+mapfile -t networks < <(docker inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' "$db_container")
+for network in "${networks[@]}"; do docker network disconnect -f "$network" "$db_container"; done
+[[ -z "$(docker inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$db_container")" ]] || { echo "Database remains network connected"; exit 1; }
+cat > privileges.sql <<'SQL'
+alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated, service_role;
+SQL
+docker cp privileges.sql "$db_container:/tmp/restore-privileges.sql"
+docker cp roles.sql "$db_container:/tmp/restore-roles.sql"
+docker cp schema.sql "$db_container:/tmp/restore-schema.sql"
+docker cp data.sql "$db_container:/tmp/restore-data.sql"
+docker exec "$db_container" psql -U supabase_admin -d postgres --single-transaction --set ON_ERROR_STOP=1 \
+  --file /tmp/restore-privileges.sql --file /tmp/restore-roles.sql --file /tmp/restore-schema.sql \
+  --command 'SET session_replication_role = replica' --file /tmp/restore-data.sql > restore.log 2>&1 || { echo "Synthetic restore failed"; tail -20 restore.log; exit 1; }
+test "$(docker exec "$db_container" psql -U supabase_admin -d postgres -Atc "select count(*) from auth.users where email = 'noir-member@example.com'")" = 1
+test "$(docker exec "$db_container" psql -U supabase_admin -d postgres -Atc "select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'listings'")" = 1
 echo "Synthetic account and listings table restored."
