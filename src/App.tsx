@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams 
 import { ArrowRight, ArrowUpRight, Bookmark, Check, Compass, LogOut, Menu, Search, ShieldCheck, Users, X } from "lucide-react";
 import type { Session, User } from "@supabase/supabase-js";
 import { isOfflinePreview, isSupabaseConfigured, supabase } from "./lib/supabase";
+import { AuthCaptcha, captchaSiteKey } from "./AuthCaptcha";
 
 type AuthValue = { user: User | null; session: Session | null; role: string; loading: boolean; roleReady: boolean; refreshRole: () => Promise<void> };
 const AuthContext = createContext<AuthValue>({ user: null, session: null, role: "visitor", loading: true, roleReady: false, refreshRole: async () => {} });
@@ -138,16 +139,17 @@ function HomePage() {
   </main>;
 }
 function AuthPage({ mode }: { mode: "login" | "register" }) {
-  const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [username,setUsername]=useState(""); const [message,setMessage]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false); const navigate=useNavigate();
-  const submit=async(e:FormEvent)=>{e.preventDefault();setError("");setMessage("");if(!supabase){setError("Supabase is not configured. Add your project settings to .env.local and restart the app.");return;}setBusy(true);
-    try { if(mode==="register"){const {data,error:err}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:username}}});if(err)throw err;if(data.session){navigate("/dashboard");}else{setMessage("Account created. Check your email for the confirmation link, then sign in.");}}else{const {error:err}=await supabase.auth.signInWithPassword({email,password});if(err)throw err;navigate("/dashboard");}}
-    catch(err){setError(err instanceof Error?err.message:"Something went wrong. Please try again.");}finally{setBusy(false);}
+  const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [username,setUsername]=useState(""); const [message,setMessage]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false); const navigate=useNavigate(); const [captchaToken,setCaptchaToken]=useState(""); const [captchaAttempt,setCaptchaAttempt]=useState(0);
+  const submit=async(e:FormEvent)=>{e.preventDefault();setError("");setMessage("");if(!supabase){setError("Supabase is not configured. Add your project settings to .env.local and restart the app.");return;}if(captchaSiteKey&&!captchaToken){setError("Please complete the security verification.");return;}setBusy(true);
+    try { if(mode==="register"){const {data,error:err}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:username},captchaToken:captchaToken||undefined}});if(err)throw err;if(data.session){navigate("/dashboard");}else{setMessage("Account created. Check your email for the confirmation link, then sign in.");}}else{const {error:err}=await supabase.auth.signInWithPassword({email,password,options:{captchaToken:captchaToken||undefined}});if(err)throw err;navigate("/dashboard");}}
+    catch(err){setError(err instanceof Error?err.message:"Something went wrong. Please try again.");}finally{setBusy(false);setCaptchaToken("");setCaptchaAttempt(v=>v+1);}
   };
   return <main className="auth-wrap shell"><div className="auth-panel"><Eyebrow>THE NOIR MEMBERSHIP</Eyebrow><h1>{mode==="login"?"Welcome back.":"Make yourself at home."}</h1><p>{mode==="login"?"Sign in to continue to your saved discoveries and communities.":"Create an account to save discoveries and join conversations."}</p>
     {!isSupabaseConfigured && <div className="notice-inline">Database connection is not configured in this runtime. Authentication will become available after environment setup.</div>}
     <form className="auth-form" onSubmit={submit}>{mode==="register"&&<label>Username<input required minLength={3} maxLength={24} value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" placeholder="your_username"/></label>}
       <label>Email address<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com"/></label>
       <label>Password<input required type="password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==="login"?"current-password":"new-password"} placeholder="At least 8 characters"/></label>
+      <AuthCaptcha key={mode+captchaAttempt} onToken={setCaptchaToken}/>
       {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}
       <button className="button button-gold auth-submit" disabled={busy}>{busy?"Please wait…":mode==="login"?"Sign in":"Create account"} <ArrowRight size={16}/></button>
     </form>{mode==="login"&&<p className="auth-switch"><Link to="/forgot-password">Forgot password?</Link></p>}<p className="auth-switch">{mode==="login"?"New to NOIR?":"Already a member?"} <Link to={mode==="login"?"/register":"/login"}>{mode==="login"?"Create an account":"Sign in"}</Link></p>
@@ -155,14 +157,14 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
 }
 function PasswordRecovery({ reset=false }: { reset?: boolean }) {
   const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
-  const [message,setMessage]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
-  const submit=async(e:FormEvent)=>{e.preventDefault();setError("");setMessage("");if(!supabase){setError("Account services are unavailable in local visual preview.");return;}setBusy(true);
+  const [message,setMessage]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false); const [captchaToken,setCaptchaToken]=useState(""); const [captchaAttempt,setCaptchaAttempt]=useState(0);
+  const submit=async(e:FormEvent)=>{e.preventDefault();setError("");setMessage("");if(!supabase){setError("Account services are unavailable in local visual preview.");return;}if(!reset&&captchaSiteKey&&!captchaToken){setError("Please complete the security verification.");return;}setBusy(true);
     try {
       if(reset){const {error:err}=await supabase.auth.updateUser({password});if(err)throw err;setMessage("Password updated. You can now sign in.");}
-      else {const {error:err}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:`${window.location.origin}/reset-password`});if(err)throw err;setMessage("If an account exists for that address, check your email for a reset link.");}
-    }catch(err){setError(err instanceof Error?err.message:"Unable to complete the request.");}finally{setBusy(false);}
+      else {const {error:err}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:`${window.location.origin}/reset-password`,captchaToken:captchaToken||undefined});if(err)throw err;setMessage("If an account exists for that address, check your email for a reset link.");}
+    }catch(err){setError(err instanceof Error?err.message:"Unable to complete the request.");}finally{setBusy(false);if(!reset){setCaptchaToken("");setCaptchaAttempt(v=>v+1);}}
   };
-  return <main className="auth-wrap shell"><div className="auth-panel"><Eyebrow>ACCOUNT RECOVERY</Eyebrow><h1>{reset?"Choose a new password.":"Reset your password."}</h1><p>{reset?"Enter a new password for your account.":"We will send a reset link to your email address."}</p><form className="auth-form" onSubmit={submit}>{reset?<label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)}/></label>:<label>Email address<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label>}{error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}<button className="button button-gold auth-submit" disabled={busy}>{busy?"Please wait…":reset?"Update password":"Send reset link"}</button></form><p className="auth-switch"><Link to="/login">Back to sign in</Link></p></div></main>;
+  return <main className="auth-wrap shell"><div className="auth-panel"><Eyebrow>ACCOUNT RECOVERY</Eyebrow><h1>{reset?"Choose a new password.":"Reset your password."}</h1><p>{reset?"Enter a new password for your account.":"We will send a reset link to your email address."}</p><form className="auth-form" onSubmit={submit}>{reset?<label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)}/></label>:<label>Email address<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label>}{!reset&&<AuthCaptcha key={captchaAttempt} onToken={setCaptchaToken}/>}{error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}<button className="button button-gold auth-submit" disabled={busy}>{busy?"Please wait…":reset?"Update password":"Send reset link"}</button></form><p className="auth-switch"><Link to="/login">Back to sign in</Link></p></div></main>;
 }
 function Protected({ children, admin=false }: { children: ReactNode; admin?: boolean }) {
   const {user,role,loading,roleReady}=useAuth();
