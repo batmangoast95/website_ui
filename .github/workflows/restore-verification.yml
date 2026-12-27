@@ -1,6 +1,9 @@
 name: Verify encrypted backup in an isolated database
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/restore-verification.yml
 permissions:
   contents: read
   actions: read
@@ -12,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v3
         with:
-          version: 2.98.2
+          version: 3.7.0
       - name: Download encrypted backup
         uses: actions/download-artifact@v4
         with:
@@ -42,6 +45,9 @@ jobs:
           mapfile -t db_containers < <(docker ps --filter 'name=supabase_db_' --format '{{.ID}}')
           [[ ${#db_containers[@]} -eq 1 ]] || { echo "::error::Expected one disposable database"; exit 1; }
           db_container="${db_containers[0]}"
+          server_version=$(docker exec -e PGPASSWORD=postgres "$db_container" psql -U supabase_admin -d postgres -Atc "show server_version_num")
+          [[ "$server_version" =~ ^[0-9]+$ ]] && (( server_version >= 170012 )) || { echo "::error::Restore requires PostgreSQL 17.12 or newer"; exit 1; }
+          echo "Isolated target PostgreSQL version is compatible."
           [[ "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$db_container")" != "host" ]] || { echo "::error::Refusing host-networked database"; exit 1; }
           mapfile -t networks < <(docker inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' "$db_container" | sed '/^$/d')
           for network in "${networks[@]}"; do docker network disconnect -f "$network" "$db_container"; done
