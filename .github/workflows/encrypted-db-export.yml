@@ -1,7 +1,9 @@
 name: Encrypted database export
-# Manual only until credentials, storage policy, and a restore drill are configured.
+# Encrypted short-term artifacts; retain independent copies for durable recovery.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
 permissions:
   contents: read
 jobs:
