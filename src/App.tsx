@@ -4,18 +4,20 @@ import { ArrowRight, ArrowUpRight, Bookmark, Check, Compass, LogOut, Menu, Searc
 import type { Session, User } from "@supabase/supabase-js";
 import { isOfflinePreview, isSupabaseConfigured, supabase } from "./lib/supabase";
 
-type AuthValue = { user: User | null; session: Session | null; role: string; loading: boolean; refreshRole: () => Promise<void> };
-const AuthContext = createContext<AuthValue>({ user: null, session: null, role: "visitor", loading: true, refreshRole: async () => {} });
+type AuthValue = { user: User | null; session: Session | null; role: string; loading: boolean; roleReady: boolean; refreshRole: () => Promise<void> };
+const AuthContext = createContext<AuthValue>({ user: null, session: null, role: "visitor", loading: true, roleReady: false, refreshRole: async () => {} });
 function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState("visitor");
+  const [roleUserId, setRoleUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const refreshRole = async () => {
-    if (!supabase) { setRole("visitor"); return; }
+    if (!supabase) { setRole("visitor"); setRoleUserId(null); return; }
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setRole("visitor"); return; }
+    if (!user) { setRole("visitor"); setRoleUserId(null); return; }
     const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle();
     setRole(data?.role ?? "member");
+    setRoleUserId(user.id);
   };
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -31,7 +33,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     });
     return () => listener.subscription.unsubscribe();
   }, []);
-  const value = useMemo(() => ({ user: session?.user ?? null, session, role, loading, refreshRole }), [session, role, loading]);
+  const value = useMemo(() => ({ user: session?.user ?? null, session, role, loading, roleReady: !session?.user || roleUserId === session.user.id, refreshRole }), [session, role, roleUserId, loading]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 const useAuth = () => useContext(AuthContext);
@@ -163,8 +165,8 @@ function PasswordRecovery({ reset=false }: { reset?: boolean }) {
   return <main className="auth-wrap shell"><div className="auth-panel"><Eyebrow>ACCOUNT RECOVERY</Eyebrow><h1>{reset?"Choose a new password.":"Reset your password."}</h1><p>{reset?"Enter a new password for your account.":"We will send a reset link to your email address."}</p><form className="auth-form" onSubmit={submit}>{reset?<label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)}/></label>:<label>Email address<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label>}{error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}<button className="button button-gold auth-submit" disabled={busy}>{busy?"Please wait…":reset?"Update password":"Send reset link"}</button></form><p className="auth-switch"><Link to="/login">Back to sign in</Link></p></div></main>;
 }
 function Protected({ children, admin=false }: { children: ReactNode; admin?: boolean }) {
-  const {user,role,loading}=useAuth();
-  if(loading)return <main className="simple-page shell"><p>Loading your NOIR account…</p></main>;
+  const {user,role,loading,roleReady}=useAuth();
+  if(loading||(admin&&user&&!roleReady))return <main className="simple-page shell"><p>Loading your NOIR account…</p></main>;
   if(!user)return <Navigate to="/login" replace/>;
   if(admin && role!=="admin")return <Navigate to="/dashboard" replace/>;
   return <>{children}</>;
