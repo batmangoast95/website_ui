@@ -13,9 +13,10 @@ NOIR is a premium, editorial-style adult discovery and community platform. It us
 - Forum-first homepage, searchable and sortable board topic lists, member-only discussion pages and replies
 - Discussion and reply reports with admin hide/restore actions
 - Admin forum board drafts and publish/unpublish controls
-- Admin-only listing draft creation, optional board association, review queue, publish and archive actions
+- Admin-managed creator profiles and listing drafts with optional creator and board associations
+- Listing review, publish and archive actions
 - Draft policy pages for privacy, terms, guidelines, affiliate disclosure and takedowns
-- GitHub Actions typecheck/build workflow
+- GitHub Actions typecheck, build and offline browser smoke tests
 
 ## Supabase setup
 The current NOIR Supabase project URL and publishable key are preconfigured in `src/lib/supabase.ts`; no local environment file is needed for this project. Optional `.env.local` values can override them for another environment.
@@ -40,7 +41,7 @@ Never grant admin or moderator roles from the public client.
 
 ## Local visual preview (Windows)
 
-Run `start-local-preview.bat`, or use `npm install` followed by `npm run dev:offline`. Open the local URL printed in the terminal. This mode disables the Supabase client and is for checking the visual design and navigation only; registration, listings, communities and admin features require a configured backend. The homepage uses example cards. Stop the server with Ctrl+C.
+Run `start-local-preview.bat`, or use `npm install` followed by `npm run dev:offline`. Open the local URL printed in the terminal. This mode disables the Supabase client and is for checking the visual design and navigation only; registration, listings, communities and admin features require a configured backend. No example boards or database records are created. Stop the server with Ctrl+C.
 
 ## Run locally with the configured Supabase project
 ```bash
@@ -52,7 +53,11 @@ npm run dev
 ```bash
 npm run typecheck
 npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
+
+`supabase/tests/forum_smoke.sql` is a transactional, rollback-only database smoke test intended for an isolated development project. The connected browser smoke tests use visual-only mode; real authentication and email flows still require separate end-to-end testing.
 
 ## Important launch requirements
 - The 18+ notice is a self-declaration, not robust age verification. Select and implement age assurance that meets the laws and platform obligations for each launch market.
