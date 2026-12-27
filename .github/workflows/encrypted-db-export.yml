@@ -1,0 +1,28 @@
+name: Encrypted database export
+# Manual only until credentials, storage policy, and a restore drill are configured.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  encrypted-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.98.2
+      - name: Create encrypted export
+        env:
+          NOIR_DB_URL: ${{ secrets.NOIR_DB_URL }}
+          NOIR_BACKUP_PASSPHRASE: ${{ secrets.NOIR_BACKUP_PASSPHRASE }}
+          NOIR_BACKUP_OUTPUT: ${{ runner.temp }}/noir-database.tar.gpg
+        run: bash scripts/encrypted-db-export.sh
+      - name: Store encrypted artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: noir-encrypted-database-${{ github.run_id }}
+          path: ${{ runner.temp }}/noir-database.tar.gpg
+          if-no-files-found: error
+          retention-days: 7
