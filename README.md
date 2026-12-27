@@ -57,6 +57,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+The **Connected guest browser check** workflow runs only when manually started from GitHub Actions. It reads the configured Supabase project and attempts one deliberately invalid login; do not target a production service without authorization. Run locally with `npx playwright test --config=playwright.live.config.ts` after installing Chromium. These checks do not exercise successful login or email delivery.
+
 `supabase/tests/forum_smoke.sql` is a transactional, rollback-only database smoke test intended for an isolated development project. The connected browser smoke tests use visual-only mode; real authentication and email flows still require separate end-to-end testing.
 
 ## Important launch requirements
